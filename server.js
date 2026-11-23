@@ -76,18 +76,36 @@ async function openAIChat({ system = '', parts = [], maxTokens = 650, json = fal
   }
   return d.choices?.[0]?.message?.content || '';
 }
-// Gemini first when GEMINI_API_KEY is set; OpenAI answers if Gemini is not set up or fails.
-async function generateAI(opts) {
-  if (geminiModel()) {
-    try {
-      return await geminiChat(opts);
-    } catch (e) {
-      console.error('Gemini failed:', e.status || '', e.message);
-      if (!apiKey('OPENAI_API_KEY')) throw e;
-      console.error('Falling back to OpenAI.');
-    }
+// Groq speaks the OpenAI chat format, so it uses the same request shape at its own address.
+const GROQ_MODEL = process.env.GROQ_MODEL || 'qwen/qwen3.8-27b';
+async function groqChat({ system = '', parts = [], maxTokens = 650, json = false }) {
+  const key = apiKey('GROQ_API_KEY');
+  const content = parts.map(p => p.image
+    ? { type: 'image_url', image_url: { url: `data:${p.image.mimeType || 'image/jpeg'};base64,${p.image.data}` } }
+    : { type: 'text', text: String(p.text || '') });
+  const r = await fetch('https://api.groq.com/openai/v1/chat/completions', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${key}` },
+    body: JSON.stringify({
+      model: GROQ_MODEL,
+      messages: [...(system ? [{ role: 'system', content: system }] : []), { role: 'user', content }],
+      max_completion_tokens: maxTokens,
+      ...(json ? { response_format: { type: 'json_object' } } : {})
+    })
+  });
+  const d = await r.json().catch(() => ({}));
+  if (!r.ok) {
+    const err = new Error(d?.error?.message || 'Groq request failed.');
+    err.status = r.status;
+    err.code = d?.error?.code || d?.error?.type || '';
+    throw err;
   }
-  return openAIChat(opts);
+  return d.choices?.[0]?.message?.content || '';
+}
+// Groq is the only AI provider now.
+async function generateAI(opts) {
+  if (!apiKey('GROQ_API_KEY')) throw Object.assign(new Error('The AI key is not set up on the server yet.'), { status: 503, notConfigured: true });
+  return groqChat(opts);
 }
 async function geminiChat({ system = '', parts = [], maxTokens = 650, json = false }) {
   const model = geminiModel();
@@ -293,7 +311,7 @@ app.get('/api/config', (req, res) => {
 app.get('/api/ai-check', async (req, res) => {
   if (!process.env.ADMIN_CHECK_TOKEN || req.query.token !== process.env.ADMIN_CHECK_TOKEN) return res.status(404).end();
   const out = {};
-  for (const [name, fn] of [['openai', openAIChat], ['gemini', geminiChat]]) {
+  for (const [name, fn] of [['groq', groqChat]]) {
     try {
       if (name === 'openai' && !apiKey('OPENAI_API_KEY')) throw Object.assign(new Error('OPENAI_API_KEY is not set'), {});
       if (name === 'gemini' && !geminiModel()) throw Object.assign(new Error('GEMINI_API_KEY is not set'), {});
@@ -311,7 +329,7 @@ app.get('/api/status', async(req,res)=>{
   const today=dayKey(); const user=u?.day===today?u:{day:today,scans:0,coach:0};
   const plan=await entitlement(id), plus=!!plan;
   const newYearPass = plan ? (await readSubs())[id]?.newYearPass === true : false;
-  res.json({ok:true,plan,newYearPass,usage:usageFor(user,plus,plan),providers:{gemini:!!apiKey('GEMINI_API_KEY'),openai:!!apiKey('OPENAI_API_KEY')}});
+  res.json({ok:true,plan,newYearPass,usage:usageFor(user,plus,plan),providers:{groq:!!apiKey('GROQ_API_KEY'),gemini:!!apiKey('GEMINI_API_KEY'),openai:!!apiKey('OPENAI_API_KEY')}});
 });
 
 app.post('/api/scan', async (req, res) => {
@@ -320,7 +338,7 @@ app.post('/api/scan', async (req, res) => {
     const payload = req.body || {};
     const rawParts = payload.contents?.[0]?.parts || [];
     if (!rawParts.some(p => p.inlineData?.data)) return res.status(400).json({ error: 'Meal image is required.' });
-    if (!apiKey('OPENAI_API_KEY') && !apiKey('GEMINI_API_KEY')) return res.status(503).json({ error: 'The AI key is not set up on the server yet.' });
+    if (!apiKey('GROQ_API_KEY')) return res.status(503).json({ error: 'The AI key is not set up on the server yet.' });
 
     const db = await readDB(), old = db[id];
     const planName = await entitlement(id);
