@@ -547,4 +547,32 @@ app.post('/api/translate', async (req, res) => {
 
 app.use(express.static(path.join(__dirname,'public')));
 app.get('*',(req,res)=>res.sendFile(path.join(__dirname,'public','index.html')));
+// Product lookup for barcodes and QR codes: Open Food Facts (open data), label values per 100 g.
+app.get('/api/product/:code', async (req, res) => {
+  const code = String(req.params.code || '');
+  if (!/^\d{8,14}$/.test(code)) return res.status(400).json({ error: 'That is not a product barcode.' });
+  try {
+    const r = await fetch(`https://world.openfoodfacts.org/api/v2/product/${code}.json?fields=code,product_name,brands,serving_size,nutriments`, {
+      headers: { 'User-Agent': 'SnapScan/1.0 (nutrition app)' }
+    });
+    const d = await r.json().catch(() => ({}));
+    if (!r.ok || d.status !== 1 || !d.product) return res.status(404).json({ error: 'That product is not in the Open Food Facts database.' });
+    const n = d.product.nutriments || {};
+    const num = v => (typeof v === 'number' && isFinite(v) ? v : null);
+    res.json({
+      code,
+      name: d.product.product_name || '',
+      brand: d.product.brands || '',
+      serving_size: d.product.serving_size || '',
+      per100g: {
+        kcal: num(n['energy-kcal_100g']), protein: num(n.proteins_100g), carbs: num(n.carbohydrates_100g),
+        fat: num(n.fat_100g), sugar: num(n.sugars_100g), fiber: num(n.fiber_100g),
+        sodiumMg: num(n.sodium_100g) === null ? null : n.sodium_100g * 1000
+      },
+      source: 'Open Food Facts'
+    });
+  } catch (e) {
+    res.status(502).json({ error: 'Product lookup failed. Try again.' });
+  }
+});
 app.listen(PORT,()=>console.log(`Visio running at http://localhost:${PORT}`));
