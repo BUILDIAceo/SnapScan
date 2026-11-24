@@ -214,9 +214,9 @@ app.post('/api/stripe-webhook', express.raw({ type: 'application/json' }), async
 // Lets a subscriber manage or cancel their plan in Stripe's hosted portal.
 app.post('/api/create-portal-session', async (req, res) => {
   try {
-    // No secret key: send the subscriber to a Stripe customer-portal link set in PORTAL_LINK instead.
+    // Cancel and manage go to the Stripe customer-portal link in PORTAL_LINK when it is set.
+    if (process.env.PORTAL_LINK) return res.json({ url: process.env.PORTAL_LINK });
     if (!process.env.STRIPE_SECRET_KEY) {
-      if (process.env.PORTAL_LINK) return res.json({ url: process.env.PORTAL_LINK });
       return res.status(503).json({ error: 'Subscription settings are not available right now. Please try again later.' });
     }
     const id = signedId(req, res);

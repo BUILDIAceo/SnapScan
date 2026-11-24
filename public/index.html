@@ -5135,6 +5135,10 @@ function updateChatContextSummary() {
   if (el) el.textContent = summary;
 }
 
+// First visit: show the profile form before anything else until a name is saved.
+window.addEventListener('load', () => {
+  if (!window.appState?.profile?.name) setTimeout(() => openProfileModal(), 300);
+});
 function openProfileModal() {
   syncBirthdayMaxDate();
   const modal = document.getElementById('onboardingModal');
@@ -5654,7 +5658,7 @@ function renderThemePacks() {
   if (!grid) return;
   const rank = planRank();
   grid.innerHTML = THEME_PACKS.map(t => {
-    const locked = rank < (t.tier === 'deluxe' ? 2 : 1);
+    const locked = !themeAllowed(t);
     const c = t.rgb.join(',');
     return '<button type="button" class="theme-pack' + (locked ? ' locked' : '') + '" onclick="applyThemePack(\'' + t.id + '\')" aria-pressed="' + (!locked && themeMatches(t)) + '" aria-label="' + t.name + (locked ? ', locked' : '') + '">' +
       '<span class="tp-swatch" style="background:linear-gradient(135deg, rgb(' + c + '), rgba(' + c + ', .4))"></span>' +
@@ -5687,12 +5691,19 @@ function applyLook(t) {
   renderThemePacks();
 }
 
+// Starter gets the three Starter packs only; SnapScan+ adds the Plus packs; Deluxe adds the rest.
+function themeAllowed(t) {
+  const plan = window.appState.subscriptionPlan;
+  if (t.tier === 'starter') return plan === 'starter' || plan === 'plus' || plan === 'deluxe';
+  if (t.tier === 'plus') return plan === 'plus' || plan === 'deluxe';
+  return plan === 'deluxe';
+}
 function applyThemePack(id) {
   const t = THEME_PACKS.find(x => x.id === id);
   if (!t) return;
-  const need = t.tier === 'deluxe' ? 2 : 1;
-  if (planRank() < need) {
-    themeNotice(t.name + ' needs ' + (need === 2 ? 'SnapScan Deluxe' : 'SnapScan+ or Deluxe') + '. Choose a plan below to unlock it.');
+  if (!themeAllowed(t)) {
+    const need = t.tier === 'deluxe' ? 'SnapScan Deluxe' : t.tier === 'plus' ? 'SnapScan+ or Deluxe' : 'a plan (Starter, SnapScan+ or Deluxe)';
+    themeNotice(t.name + ' needs ' + need + '. Choose a plan below to unlock it.');
     document.getElementById('plansTitle')?.scrollIntoView({ behavior: motionReduced() ? 'auto' : 'smooth', block: 'center' });
     return;
   }
