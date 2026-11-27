@@ -21,6 +21,7 @@
   header, header * { color: #fff; }
   .tab-indicator { background: rgba(var(--accent-rgb), 0.22) !important; }
 </style>
+<script src="https://cdn.jsdelivr.net/npm/@zxing/library@0.21.3/umd/index.min.js"></script>
 </head><body>
 <title>SnapScan</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -4446,20 +4447,44 @@ function codeFromScan(raw) {
 // Called while the Scan camera is live: reads any barcode or QR code in view.
 function startBarcodeWatch() {
   stopBarcodeWatch();
-  if (!('BarcodeDetector' in window)) return;
   const video = document.getElementById('video');
-  let detector;
-  try {
-    detector = new BarcodeDetector({ formats: ['ean_13', 'ean_8', 'upc_a', 'upc_e', 'code_128', 'qr_code', 'data_matrix'] });
-  } catch (e) { return; }
-  barcodeWatchTimer = setInterval(async () => {
-    if (!video || video.readyState < 2 || !video.srcObject) return;
+  const formats = ['EAN_13', 'EAN_8', 'UPC_A', 'UPC_E', 'CODE_128', 'QR_CODE', 'DATA_MATRIX'];
+  const onFound = code => { stopBarcodeWatch(); showProductPanel(code); };
+  if ('BarcodeDetector' in window) {
+    let detector;
+    try { detector = new BarcodeDetector({ formats: formats.map(f => f.toLowerCase().replace('ean_', 'ean_').replace('upc_', 'upc_')) }); } catch (e) { detector = null; }
+    if (detector) {
+      barcodeWatchTimer = setInterval(async () => {
+        if (!video || video.readyState < 2 || !video.srcObject) return;
+        try {
+          const hit = (await detector.detect(video)).map(f => codeFromScan(f.rawValue)).find(Boolean);
+          if (hit) onFound(hit);
+        } catch (e) { /* keep watching */ }
+      }, 500);
+      return;
+    }
+  }
+  // Fallback for browsers without BarcodeDetector (iOS Safari): ZXing reads frames from a canvas.
+  if (!window.ZXing) return;
+  const hints = new Map();
+  hints.set(ZXing.DecodeHintType.POSSIBLE_FORMATS, formats.map(f => ZXing.BarcodeFormat[f]));
+  const reader = new ZXing.MultiFormatReader();
+  reader.setHints(hints);
+  const canvas = document.createElement('canvas');
+  const ctx = canvas.getContext('2d', { willReadFrequently: true });
+  barcodeWatchTimer = setInterval(() => {
+    if (!video || video.readyState < 2 || !video.videoWidth) return;
+    const scale = Math.min(1, 720 / video.videoWidth);
+    canvas.width = Math.round(video.videoWidth * scale);
+    canvas.height = Math.round(video.videoHeight * scale);
+    ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
     try {
-      const found = await detector.detect(video);
-      const hit = found.map(f => codeFromScan(f.rawValue)).find(Boolean);
-      if (hit) { stopBarcodeWatch(); showProductPanel(hit); }
-    } catch (e) { /* keep watching */ }
-  }, 500);
+      const bitmap = new ZXing.BinaryBitmap(new ZXing.HybridBinarizer(new ZXing.HTMLCanvasElementLuminanceSource(canvas)));
+      const result = reader.decode(bitmap);
+      const hit = codeFromScan(result.getText());
+      if (hit) onFound(hit);
+    } catch (e) { /* no code in this frame */ }
+  }, 400);
 }
 function stopBarcodeWatch() {
   if (barcodeWatchTimer) clearInterval(barcodeWatchTimer);
@@ -5012,12 +5037,16 @@ Provide concise, actionable advice using bullet points and clean formatting. Org
   try {
     if (Date.now() < aiCooldownUntil) throw { code: 'rate_limited' };
     const inClaudePreview = !!(window.claude && typeof window.claude.use === 'function');
-    if (!inClaudePreview && !currentPhoto) {
+    if (!inClaudePreview) {
       const serverFoodLog = (window.appState.loggedMeals || []).slice(-30).map(m => ({ name: m.name, calories: m.calories, protein: m.protein, carbs: m.carbs, fat: m.fat }));
       const historyText = previousHistory.map(m => (m.role === 'assistant' ? 'Coach: ' : 'User: ') + String(m.content || '')).join('\n');
       const r = await fetch('/api/coach', {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ text: sysPrompt + '\n\nConversation so far:\n' + historyText + '\n\nUser: ' + text, typedText: text, foodLog: serverFoodLog })
+        body: JSON.stringify({
+          text: sysPrompt + '\n\nConversation so far:\n' + historyText + '\n\nUser: ' + (text || 'Please analyze this meal photo.'),
+          typedText: text, foodLog: serverFoodLog,
+          image: currentPhoto ? { mimeType: (/data:([^;]+)/.exec(currentPhoto) || [])[1] || 'image/jpeg', data: String(currentPhoto).split(',')[1] || '' } : null
+        })
       });
       const d = await r.json().catch(() => ({}));
       if (!r.ok) throw { code: r.status === 429 ? 'rate_limited' : 'unavailable', message: d.error || ('The server returned ' + r.status) };
