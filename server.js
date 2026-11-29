@@ -103,10 +103,44 @@ async function groqChat({ system = '', parts = [], maxTokens = 650, json = false
   // Some Qwen models print a <think> block first; keep only the answer.
   return (d.choices?.[0]?.message?.content || '').replace(/<think>[\s\S]*?<\/think>/gi, '').trim();
 }
-// Groq is the only AI provider now.
+// OpenRouter is the backup: used when Groq is missing or fails.
+const OPENROUTER_MODEL = process.env.OPENROUTER_MODEL || 'openai/gpt-4o-mini';
+async function openRouterChat({ system = '', parts = [], maxTokens = 650, json = false }) {
+  const key = apiKey('OPENROUTER_API_KEY');
+  const content = parts.map(p => p.image
+    ? { type: 'image_url', image_url: { url: `data:${p.image.mimeType || 'image/jpeg'};base64,${p.image.data}` } }
+    : { type: 'text', text: String(p.text || '') });
+  const r = await fetch('https://openrouter.ai/api/v1/chat/completions', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${key}`, 'X-Title': 'SnapScan' },
+    body: JSON.stringify({
+      model: OPENROUTER_MODEL,
+      messages: [...(system ? [{ role: 'system', content: system }] : []), { role: 'user', content }],
+      max_tokens: maxTokens,
+      ...(json ? { response_format: { type: 'json_object' } } : {})
+    })
+  });
+  const d = await r.json().catch(() => ({}));
+  if (!r.ok) {
+    const err = new Error(d?.error?.message || 'OpenRouter request failed.');
+    err.status = r.status;
+    throw err;
+  }
+  return (d.choices?.[0]?.message?.content || '').replace(/<think>[\s\S]*?<\/think>/gi, '').trim();
+}
+// Groq is the main provider; OpenRouter answers if Groq is not set up or fails.
 async function generateAI(opts) {
-  if (!apiKey('GROQ_API_KEY')) throw Object.assign(new Error('The AI key is not set up on the server yet.'), { status: 503, notConfigured: true });
-  return groqChat(opts);
+  const hasGroq = !!apiKey('GROQ_API_KEY');
+  const hasOpenRouter = !!apiKey('OPENROUTER_API_KEY');
+  if (!hasGroq && !hasOpenRouter) throw Object.assign(new Error('The AI key is not set up on the server yet.'), { status: 503, notConfigured: true });
+  if (!hasGroq) return openRouterChat(opts);
+  try {
+    return await groqChat(opts);
+  } catch (e) {
+    if (!hasOpenRouter) throw e;
+    console.error('Groq failed, using OpenRouter:', e.message);
+    return openRouterChat(opts);
+  }
 }
 async function geminiChat({ system = '', parts = [], maxTokens = 650, json = false }) {
   const model = geminiModel();
@@ -330,7 +364,7 @@ app.get('/api/status', async(req,res)=>{
   const today=dayKey(); const user=u?.day===today?u:{day:today,scans:0,coach:0};
   const plan=await entitlement(id), plus=!!plan;
   const newYearPass = plan ? (await readSubs())[id]?.newYearPass === true : false;
-  res.json({ok:true,plan,newYearPass,usage:usageFor(user,plus,plan),providers:{groq:!!apiKey('GROQ_API_KEY'),gemini:!!apiKey('GEMINI_API_KEY'),openai:!!apiKey('OPENAI_API_KEY')}});
+  res.json({ok:true,plan,newYearPass,usage:usageFor(user,plus,plan),providers:{groq:!!apiKey('GROQ_API_KEY'),openrouter:!!apiKey('OPENROUTER_API_KEY'),gemini:!!apiKey('GEMINI_API_KEY'),openai:!!apiKey('OPENAI_API_KEY')}});
 });
 
 app.post('/api/scan', async (req, res) => {
@@ -339,7 +373,7 @@ app.post('/api/scan', async (req, res) => {
     const payload = req.body || {};
     const rawParts = payload.contents?.[0]?.parts || [];
     if (!rawParts.some(p => p.inlineData?.data)) return res.status(400).json({ error: 'Meal image is required.' });
-    if (!apiKey('GROQ_API_KEY')) return res.status(503).json({ error: 'The AI key is not set up on the server yet.' });
+    if (!apiKey('GROQ_API_KEY') && !apiKey('OPENROUTER_API_KEY')) return res.status(503).json({ error: 'The AI key is not set up on the server yet.' });
 
     const db = await readDB(), old = db[id];
     const planName = await entitlement(id);
