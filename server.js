@@ -214,9 +214,9 @@ app.post('/api/stripe-webhook', express.raw({ type: 'application/json' }), async
 // Lets a subscriber manage or cancel their plan in Stripe's hosted portal.
 app.post('/api/create-portal-session', async (req, res) => {
   try {
-    // No secret key: send the subscriber to a Stripe customer-portal link set in PORTAL_LINK instead.
+    // Cancel and manage go to the Stripe customer-portal link in PORTAL_LINK when it is set.
+    if (process.env.PORTAL_LINK) return res.json({ url: process.env.PORTAL_LINK });
     if (!process.env.STRIPE_SECRET_KEY) {
-      if (process.env.PORTAL_LINK) return res.json({ url: process.env.PORTAL_LINK });
       return res.status(503).json({ error: 'Subscription settings are not available right now. Please try again later.' });
     }
     const id = signedId(req, res);
@@ -373,8 +373,10 @@ app.post('/api/scan', async (req, res) => {
 app.post('/api/coach', async (req, res) => {
   try {
     const id = signedId(req, res);
-    const { text, foodLog = [] } = req.body || {};
-    if (typeof text !== 'string' || !text.trim()) return res.status(400).json({ error: 'Message is required.' });
+    const { text, foodLog = [], image = null } = req.body || {};
+    const hasImage = !!(image && typeof image.data === 'string' && image.data.length > 0);
+    if (hasImage && image.data.length > 9_000_000) return res.status(413).json({ error: 'That photo is too large. Try a smaller one.' });
+    if (typeof text !== 'string' || (!text.trim() && !hasImage)) return res.status(400).json({ error: 'Message is required.' });
 
     const db = await readDB(), old = db[id];
     const planName = await entitlement(id);
@@ -387,7 +389,9 @@ app.post('/api/coach', async (req, res) => {
     const safeLog = Array.isArray(foodLog) ? foodLog.slice(-10) : [];
     const prompt = `You are Visio's supportive nutrition coach. Use the saved food log and nutrition values supplied below. Nutrition estimates are approximate. Avoid restrictive dieting, weight-loss pressure, medical diagnosis, or inventing missing values. Be age-appropriate, balanced, and practical. ${enhanced ? 'Give a thoughtful, personalized response.' : 'Give a concise, simpler response while remaining helpful.'}\nSaved nutrition log: ${JSON.stringify(safeLog)}\nUser: ${text}`;
 
-    const reply = await generateAI({ parts: [{ text: prompt }], maxTokens: enhanced ? 1200 : 700 });
+    const parts = [{ text: prompt + (hasImage ? '\nA meal photo is attached. Describe only the foods clearly visible, and say that hidden ingredients cannot be verified from a photo.' : '') }];
+    if (hasImage) parts.push({ image: { mimeType: String(image.mimeType || 'image/jpeg'), data: image.data } });
+    const reply = await generateAI({ parts, maxTokens: enhanced ? 1200 : 700 });
 
     current.coach++; current.tokens = (current.tokens || 0) + cost; db[id] = current;
     await fs.writeFile(DB, JSON.stringify(db, null, 2));
