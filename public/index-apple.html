@@ -21,7 +21,6 @@
   header, header * { color: #fff; }
   .tab-indicator { background: rgba(var(--accent-rgb), 0.22) !important; }
 </style>
-<script src="https://cdn.jsdelivr.net/npm/@zxing/library@0.21.3/umd/index.min.js"></script>
 </head><body>
 <title>SnapScan</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -4446,6 +4445,18 @@ function codeFromScan(raw) {
   return tail ? tail[1] : '';
 }
 // Called while the Scan camera is live: reads any barcode or QR code in view.
+// The barcode library loads only when the camera needs it, so a slow CDN can never stop the page from rendering.
+function loadZXing() {
+  if (window.ZXing) return Promise.resolve();
+  if (!window.zxingLoading) window.zxingLoading = new Promise((resolve, reject) => {
+    const s = document.createElement('script');
+    s.src = 'https://cdn.jsdelivr.net/npm/@zxing/library@0.21.3/umd/index.min.js';
+    s.onload = resolve;
+    s.onerror = () => { window.zxingLoading = null; reject(new Error('barcode library')); };
+    document.head.appendChild(s);
+  });
+  return window.zxingLoading;
+}
 function startBarcodeWatch() {
   stopBarcodeWatch();
   const video = document.getElementById('video');
@@ -4466,7 +4477,7 @@ function startBarcodeWatch() {
     }
   }
   // Fallback for browsers without BarcodeDetector (iOS Safari): ZXing reads frames from a canvas.
-  if (!window.ZXing) return;
+  if (!window.ZXing) { loadZXing().then(() => { if (video && video.srcObject) startBarcodeWatch(); }).catch(() => {}); return; }
   const hints = new Map();
   hints.set(ZXing.DecodeHintType.POSSIBLE_FORMATS, formats.map(f => ZXing.BarcodeFormat[f]));
   const reader = new ZXing.MultiFormatReader();
