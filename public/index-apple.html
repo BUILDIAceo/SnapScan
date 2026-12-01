@@ -2455,26 +2455,28 @@ let activeMemoIndex = -1;
 const pendingVoiceMemos = {};
 
 document.addEventListener("DOMContentLoaded", () => {
-  loadSavedLocalState();
-  initThemeAndRGB();
-  setupEventListeners();
-  updateHeaderUserBadge();
-  renderLog();
-  updateChatContextSummary();
-  renderChatHistory();
-  renderChatThreadOptions();
-  applyLanguage(window.appState.language);
-  applyPersonalization(false);
-  initPersonalizationUI();
-  initMotionEffects();
-  applyDyslexiaMode(window.appState.dyslexicFont);
-  applyUnitSystem(window.appState.units);
-  syncBirthdayMaxDate();
-  renderReminderSettings();
-  startMealReminderScheduler();
-  initHistoryControls();
-  renderThemePacks();
-  initExtras();
+  // Each startup step runs on its own, so one failing step (for example bad saved data) cannot stop the buttons from working.
+  const step = fn => { try { fn(); } catch (e) { console.error("Startup step failed", e); } };
+  step(() => loadSavedLocalState());
+  step(() => initThemeAndRGB());
+  step(() => setupEventListeners());
+  step(() => updateHeaderUserBadge());
+  step(() => renderLog());
+  step(() => updateChatContextSummary());
+  step(() => renderChatHistory());
+  step(() => renderChatThreadOptions());
+  step(() => applyLanguage(window.appState.language));
+  step(() => applyPersonalization(false));
+  step(() => initPersonalizationUI());
+  step(() => initMotionEffects());
+  step(() => applyDyslexiaMode(window.appState.dyslexicFont));
+  step(() => applyUnitSystem(window.appState.units));
+  step(() => syncBirthdayMaxDate());
+  step(() => renderReminderSettings());
+  step(() => startMealReminderScheduler());
+  step(() => initHistoryControls());
+  step(() => renderThemePacks());
+  step(() => initExtras());
 });
 
 function loadSavedLocalState() {
