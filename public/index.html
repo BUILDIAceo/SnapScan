@@ -566,13 +566,11 @@
   .plan-features li + li { margin-top: 6px; }
   .chat-messages { gap: 10px; }
   .chat-usage-meter { margin-top: 2px; }
-  .chat-battery { display: inline-block; position: relative; width: 58px; height: 24px; border-radius: 8px; vertical-align: middle; margin-right: 10px; box-sizing: border-box; padding: 3px; background: linear-gradient(135deg, var(--accent), rgba(var(--accent-rgb), 0.15) 55%, var(--accent)); box-shadow: 0 0 16px rgba(var(--accent-rgb), 0.6), 0 0 4px rgba(var(--accent-rgb), 0.9); animation: batteryPulse 2.2s ease-in-out infinite; }
+  .chat-battery { display: inline-block; position: relative; width: 58px; height: 24px; border-radius: 8px; vertical-align: middle; margin-right: 10px; box-sizing: border-box; padding: 3px; background: linear-gradient(135deg, var(--accent), rgba(var(--accent-rgb), 0.15) 55%, var(--accent)); box-shadow: 0 0 6px rgba(var(--accent-rgb), 0.3); }
   .chat-battery::before { content: ''; position: absolute; inset: 3px; z-index: 2; border-radius: 5px; pointer-events: none; background: repeating-linear-gradient(90deg, transparent 0 calc(10% - 2px), rgba(10, 10, 25, 0.55) calc(10% - 2px) 10%); }
-  .chat-battery::after { content: ''; position: absolute; right: -7px; top: 50%; width: 5px; height: 10px; transform: translateY(-50%); background: linear-gradient(var(--accent), #ffffff); border-radius: 0 4px 4px 0; box-shadow: 0 0 10px rgba(var(--accent-rgb), 1); }
-  #chatBatteryFill { position: absolute; left: 3px; top: 3px; bottom: 3px; width: calc(100% - 6px); border-radius: 4px; background: linear-gradient(90deg, #ffffff, var(--accent), #ffffff, var(--accent), #ffffff); background-size: 200% 100%; animation: batteryShine 1.6s linear infinite; box-shadow: 0 0 14px rgba(var(--accent-rgb), 0.95); transition: width 0.6s cubic-bezier(0.2, 0.8, 0.2, 1); }
-  @keyframes batteryShine { from { background-position: 200% 0; } to { background-position: -200% 0; } }
-  @keyframes batteryPulse { 0%, 100% { box-shadow: 0 0 12px rgba(var(--accent-rgb), 0.5), 0 0 3px rgba(var(--accent-rgb), 0.8); } 50% { box-shadow: 0 0 26px rgba(var(--accent-rgb), 0.9), 0 0 8px rgba(var(--accent-rgb), 1); } }
-  @media (prefers-reduced-motion: reduce) { #chatBatteryFill, .chat-battery { animation: none; } }
+  .chat-battery::after { content: ''; position: absolute; right: -7px; top: 50%; width: 5px; height: 10px; transform: translateY(-50%); background: linear-gradient(var(--accent), #ffffff); border-radius: 0 4px 4px 0; box-shadow: none; }
+  #chatBatteryFill { position: absolute; left: 3px; top: 3px; bottom: 3px; width: calc(100% - 6px); border-radius: 4px; background: linear-gradient(90deg, var(--accent), rgba(var(--accent-rgb), 0.7)); background-size: 200% 100%; box-shadow: none; transition: width 0.6s cubic-bezier(0.2, 0.8, 0.2, 1); }
+  
   p { line-height: 1.5; }
 
   /* Android (Material) layout: top app bar, pill tab indicator that can be dragged. */
@@ -813,6 +811,12 @@
 .chat-photo-error[hidden] { display: none; }
 .chat-thread-bar { display: flex; gap: 8px; margin: 0 0 10px; min-width: 0; }
 .chat-usage-meter { display: flex; justify-content: space-between; gap: 10px; font-size: 12px; font-weight: 700; color: var(--accent-text); margin: 4px 4px 6px; }
+  /* Usage shown as a home-screen style widget card */
+  .chat-usage-meter { align-items: center; padding: 12px 14px; border-radius: 20px; background: linear-gradient(145deg, rgba(var(--accent-rgb), 0.16), rgba(var(--accent-rgb), 0.04)); border: 1px solid rgba(var(--accent-rgb), 0.35); box-shadow: 0 6px 18px rgba(var(--accent-rgb), 0.12); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); margin: 6px 4px 10px; }
+  .chat-usage-left { display: flex; align-items: center; gap: 10px; min-width: 0; }
+  #chatUsageLeft { font-size: 13px; font-weight: 800; letter-spacing: 0.2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  #chatUsageTokens { font-size: 11px; font-weight: 700; padding: 4px 10px; border-radius: 999px; background: rgba(var(--accent-rgb), 0.18); white-space: nowrap; }
+  #chatUsageTokens:empty { display: none; }
 .chat-thread-bar select { min-width: 0; flex: 1; font-weight: 700; }
 .chat-thread-actions { display: flex; flex: 0 0 auto; gap: 4px; }
 .chat-action-button { width: 38px; height: 38px; padding: 0; display: inline-flex; align-items: center; justify-content: center; }
