@@ -829,7 +829,7 @@
   /* Battery widget choices: the class on .chat-usage-meter (bw-1, bw-2 or bw-3) picks the style */
   .chat-usage-meter.bw-1 .chat-battery { box-shadow: none; background: rgba(var(--accent-rgb), 0.15); border-radius: 6px; }
   .chat-usage-meter.bw-1 .chat-battery::before, .chat-usage-meter.bw-1 .chat-battery::after { display: none; }
-  .chat-usage-meter.bw-1 #chatBatteryFill { background: var(--accent); box-shadow: none; }
+  .chat-usage-meter.bw-1 #chatBatteryFill { background: linear-gradient(90deg, rgba(var(--accent-rgb), 0.6), var(--accent), rgba(255, 255, 255, 0.45)); box-shadow: none; }
   .chat-usage-meter.bw-2 .chat-battery { width: 40px; height: 40px; padding: 0; border: 0; border-radius: 50%; margin-right: 12px; box-shadow: none; background: conic-gradient(var(--accent) calc(var(--pct, 0) * 1%), rgba(var(--accent-rgb), 0.18) 0); -webkit-mask: radial-gradient(farthest-side, transparent 66%, #000 68%); mask: radial-gradient(farthest-side, transparent 66%, #000 68%); }
   .chat-usage-meter.bw-2 .chat-battery::before, .chat-usage-meter.bw-2 .chat-battery::after, .chat-usage-meter.bw-2 #chatBatteryFill { display: none; }
   .chat-usage-meter.bw-3 .chat-battery { background: rgba(var(--accent-rgb), 0.08); border: 2px solid var(--accent); border-radius: 8px; box-shadow: 0 0 0 3px rgba(var(--accent-rgb), 0.18); }
