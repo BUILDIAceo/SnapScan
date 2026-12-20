@@ -402,10 +402,10 @@ app.post('/api/scan', async (req, res) => {
     const raw = await generateAI({ system: wrapped, parts, json: true, maxTokens: 2000 });
     let text = unwrapItems(raw);
     // With a web search key, look up exact nutrition values for the foods found and let the model correct its estimates.
-    if (apiKey('BRAVE_API_KEY')) {
+    {
       let names = [];
       try { names = JSON.parse(text).map(x => String(x.name || '')).filter(Boolean).slice(0, 3); } catch (e) {}
-      const hits = (await Promise.all(names.map(n => webSnippets(n + ' nutrition facts calories per serving')))).flat();
+      const hits = (await Promise.all(names.map(n => nutritionSnippets(n)))).flat();
       if (hits.length) {
         const webText = hits.map((x, i) => `[${i + 1}] ${x.title} ${x.url}: ${x.text}`).join('\n');
         const corrected = await generateAI({ system: wrapped + '\n\nWeb nutrition results (use these values for any matching food, and say in the item notes that they came from the web):\n' + webText, parts, json: true, maxTokens: 2000 });
@@ -428,6 +428,32 @@ app.post('/api/scan', async (req, res) => {
 
 // Web search (Brave Search API, needs BRAVE_API_KEY) for restaurant and branded nutrition values.
 const NUTRITION_WORDS = /(restaurant|takeaway|menu|chain|fast food|calori|kcal|nutrition|macro|protein|carb|sodium|sugar|fat)/i;
+// Free nutrition lookup from Open Food Facts (no key). Used when no Brave key is set.
+async function offSnippets(query) {
+  if (!query) return [];
+  try {
+    const r = await fetch('https://world.openfoodfacts.org/cgi/search.pl?action=process&json=1&page_size=5&search_simple=1&search_terms=' + encodeURIComponent(query), { headers: { 'User-Agent': 'SnapScan/1.0 (nutrition app)' } });
+    if (!r.ok) return [];
+    const d = await r.json();
+    return (d.products || []).filter(p => p.product_name && p.nutriments).slice(0, 5).map(p => {
+      const n = p.nutriments;
+      const v = k => (n[k] !== undefined ? Math.round(Number(n[k]) * 10) / 10 : '?');
+      return {
+        title: [p.product_name, p.brands].filter(Boolean).join(' - '),
+        url: 'https://world.openfoodfacts.org/product/' + p.code,
+        text: `per 100 g: ${v('energy-kcal_100g')} kcal, protein ${v('proteins_100g')} g, carbs ${v('carbohydrates_100g')} g, sugar ${v('sugars_100g')} g, fat ${v('fat_100g')} g, fibre ${v('fiber_100g')} g, sodium ${v('sodium_100g')} g`
+      };
+    });
+  } catch (e) { return []; }
+}
+// Brave (if a key is set) for restaurants and anything else; Open Food Facts otherwise.
+async function nutritionSnippets(query) {
+  if (apiKey('BRAVE_API_KEY')) {
+    const hits = await webSnippets(query + ' nutrition facts calories per serving');
+    if (hits.length) return hits;
+  }
+  return offSnippets(query);
+}
 async function webSnippets(query) {
   const key = apiKey('BRAVE_API_KEY');
   if (!key || !query) return [];
@@ -457,7 +483,7 @@ app.post('/api/coach', async (req, res) => {
     const enhanced = plus || current.coach < FREE_COACH;
     const safeLog = Array.isArray(foodLog) ? foodLog.slice(-10) : [];
     const question = String(req.body.typedText || '').slice(0, 300);
-    const snippets = NUTRITION_WORDS.test(question) ? await webSnippets(question.slice(0, 160) + ' nutrition calories per serving') : [];
+    const snippets = NUTRITION_WORDS.test(question) ? await nutritionSnippets(question.slice(0, 160)) : [];
     const webText = snippets.length ? '\nWeb results for nutrition values (say they came from the web, that values vary, and do not invent figures beyond them):\n' + snippets.map((x, i) => `[${i + 1}] ${x.title} ${x.url}: ${x.text}`).join('\n') : '';
     const prompt = `You are Visio's supportive nutrition coach. Use the saved food log and nutrition values supplied below. Nutrition estimates are approximate. Avoid restrictive dieting, weight-loss pressure, medical diagnosis, or inventing missing values. Be age-appropriate, balanced, and practical. ${enhanced ? 'Give a thoughtful, personalized response.' : 'Give a concise, simpler response while remaining helpful.'}\nSaved nutrition log: ${JSON.stringify(safeLog)}${webText}\nUser: ${text}`;
 
