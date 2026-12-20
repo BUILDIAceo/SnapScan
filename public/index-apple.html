@@ -566,8 +566,6 @@
 
   #newYearCard[hidden], img:not([src]), img[src="null"], img[src="undefined"] { display: none !important; }
   #newYearManageRow[hidden] { display: none !important; }
-  .journal-entry { margin: 0 0 12px; }
-  .journal-box { margin: 0 0 16px; padding: 14px; border-radius: 16px; background: var(--glass-fill-strong); }
   @keyframes resultIn { from { opacity: 0; transform: translateY(14px) scale(0.97); filter: blur(4px); } to { opacity: 1; transform: none; filter: none; } }
   .result-card { animation: resultIn 0.6s cubic-bezier(0.2, 0.8, 0.2, 1) both; }
   .deluxe-gap { margin: 16px 0 14px; }
@@ -1407,8 +1405,6 @@ input.vm-title:focus { border-bottom-color: rgba(var(--accent-rgb), .6); box-sha
 
     <div class="tab-panel" id="tab-calories">
       <div id="deluxeGoalsBox"></div>
-      <div class="journal-entry"><button type="button" class="ghost" id="journalBtn" onclick="toggleJournal()"><i class="ti ti-notebook" aria-hidden="true"></i> Today's journal</button></div>
-      <div id="journalBox" class="journal-box" hidden></div>
       <div class="calc-card">
         <h2 id="tdeeTitle" data-i18n="tdee_title">Daily Calorie & Macro Targets</h2>
         <p class="sub" id="tdeeSub" data-i18n="tdee_sub">Calculated using the Mifflin-St Jeor equation to match your individual metabolic rate.</p>
@@ -5583,35 +5579,6 @@ function getHistoryRange() {
   const start = new Date(); start.setHours(0, 0, 0, 0); start.setDate(start.getDate() - (days - 1));
   const end = new Date(); end.setHours(23, 59, 59, 999);
   return { start, end, label: days === 1 ? 'Today' : 'Last ' + days + ' days' };
-}
-
-// Journal: a day-only view of today's meals, for Deluxe (and New Year Pass) members.
-function toggleJournal() {
-  if (!deluxeAllowed()) { alert('The journal needs SnapScan Deluxe or the New Year Pass.'); return; }
-  const box = document.getElementById('journalBox');
-  if (!box) return;
-  if (!box.hidden) { box.hidden = true; return; }
-  const today = localDateString(new Date());
-  const meals = (window.appState.loggedMeals || []).filter(m => { const d = mealDate(m); return d && localDateString(d) === today; });
-  box.innerHTML = '<h3 style="margin:0 0 10px;font-size:16px;font-weight:800;">Today\'s journal</h3>' +
-    (meals.length ? meals.slice().reverse().map(mealEntryHTML).join('') : '<p class="sub">Nothing logged today yet.</p>');
-  if (meals.length) {
-    const del = document.createElement('button');
-    del.type = 'button';
-    del.className = 'ghost';
-    del.textContent = "Delete today's journal";
-    del.addEventListener('click', () => deleteTodayJournal(today));
-    box.append(del);
-  }
-  box.hidden = false;
-}
-function deleteTodayJournal(today) {
-  if (!confirm("Delete everything in today's journal? This can't be undone.")) return;
-  window.appState.loggedMeals = (window.appState.loggedMeals || []).filter(m => { const d = mealDate(m); return !(d && localDateString(d) === today); });
-  saveLocalState();
-  if (window.saveAppStateToCloud) window.saveAppStateToCloud();
-  document.getElementById('journalBox').hidden = true;
-  renderLog();
 }
 
 function getFilteredMeals() {
