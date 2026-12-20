@@ -273,6 +273,9 @@ app.post('/api/create-portal-session', async (req, res) => {
 app.use(express.json({ limit: '12mb' }));
 app.use('/api/', rateLimit({ windowMs: 60_000, limit: 40, standardHeaders: true, legacyHeaders: false }));
 
+function sessionToken(id) {
+  return `${id}.${crypto.createHmac('sha256', SECRET).update(id).digest('hex')}`;
+}
 function signedId(req, res) {
   const cookies = Object.fromEntries((req.headers.cookie || '').split(';').map(v => v.trim().split('=').map(decodeURIComponent)));
   let id = cookies.visio_sid;
@@ -359,12 +362,20 @@ app.get('/api/ai-check', async (req, res) => {
   out.openaiModel = OPENAI_MODEL;
   res.json(out);
 });
+// Lets a browser that lost its cookie get its subscription back from the token it saved itself.
+app.post('/api/restore-session', (req, res) => {
+  const [id, sig] = String(req.body?.token || '').split('.');
+  if (!id || !sig || crypto.createHmac('sha256', SECRET).update(id).digest('hex') !== sig) return res.status(400).json({ ok: false });
+  const secure = process.env.NODE_ENV === 'production' ? '; Secure' : '';
+  res.setHeader('Set-Cookie', [`visio_sid=${encodeURIComponent(id)}; HttpOnly; SameSite=Lax; Path=/; Max-Age=31536000${secure}`, `visio_sig=${sig}; HttpOnly; SameSite=Lax; Path=/; Max-Age=31536000${secure}`]);
+  res.json({ ok: true });
+});
 app.get('/api/status', async(req,res)=>{
   const id=signedId(req,res), db=await readDB(), u=db[id];
   const today=dayKey(); const user=u?.day===today?u:{day:today,scans:0,coach:0};
   const plan=await entitlement(id), plus=!!plan;
   const newYearPass = plan ? (await readSubs())[id]?.newYearPass === true : false;
-  res.json({ok:true,plan,newYearPass,usage:usageFor(user,plus,plan),providers:{groq:!!apiKey('GROQ_API_KEY'),openrouter:!!apiKey('OPENROUTER_API_KEY'),gemini:!!apiKey('GEMINI_API_KEY'),openai:!!apiKey('OPENAI_API_KEY')}});
+  res.json({ok:true,sessionToken:sessionToken(id),plan,newYearPass,usage:usageFor(user,plus,plan),providers:{groq:!!apiKey('GROQ_API_KEY'),openrouter:!!apiKey('OPENROUTER_API_KEY'),gemini:!!apiKey('GEMINI_API_KEY'),openai:!!apiKey('OPENAI_API_KEY')}});
 });
 
 app.post('/api/scan', async (req, res) => {
@@ -404,6 +415,19 @@ app.post('/api/scan', async (req, res) => {
   }
 });
 
+// Web search (Brave Search API, needs BRAVE_API_KEY) for restaurant and branded nutrition values.
+const NUTRITION_WORDS = /(restaurant|takeaway|menu|chain|fast food|calori|kcal|nutrition|macro|protein|carb|sodium|sugar|fat)/i;
+async function webSnippets(query) {
+  const key = apiKey('BRAVE_API_KEY');
+  if (!key || !query) return [];
+  try {
+    const r = await fetch('https://api.search.brave.com/res/v1/web/search?count=5&q=' + encodeURIComponent(query), { headers: { 'Accept': 'application/json', 'X-Subscription-Token': key } });
+    if (!r.ok) return [];
+    const d = await r.json();
+    return (d.web?.results || []).slice(0, 5).map(x => ({ title: String(x.title || ''), url: String(x.url || ''), text: String(x.description || '').replace(/<[^>]+>/g, '') }));
+  } catch (e) { return []; }
+}
+
 app.post('/api/coach', async (req, res) => {
   try {
     const id = signedId(req, res);
@@ -421,7 +445,10 @@ app.post('/api/coach', async (req, res) => {
     if (tokenLimit !== null && (current.tokens || 0) + cost > tokenLimit) return res.status(403).json({ error: `You have used your ${tokenLimit.toLocaleString('en-GB')} tokens for today. They reset tomorrow.` });
     const enhanced = plus || current.coach < FREE_COACH;
     const safeLog = Array.isArray(foodLog) ? foodLog.slice(-10) : [];
-    const prompt = `You are Visio's supportive nutrition coach. Use the saved food log and nutrition values supplied below. Nutrition estimates are approximate. Avoid restrictive dieting, weight-loss pressure, medical diagnosis, or inventing missing values. Be age-appropriate, balanced, and practical. ${enhanced ? 'Give a thoughtful, personalized response.' : 'Give a concise, simpler response while remaining helpful.'}\nSaved nutrition log: ${JSON.stringify(safeLog)}\nUser: ${text}`;
+    const question = String(req.body.typedText || '').slice(0, 300);
+    const snippets = NUTRITION_WORDS.test(question) ? await webSnippets(question.slice(0, 160) + ' nutrition calories per serving') : [];
+    const webText = snippets.length ? '\nWeb results for nutrition values (say they came from the web, that values vary, and do not invent figures beyond them):\n' + snippets.map((x, i) => `[${i + 1}] ${x.title} ${x.url}: ${x.text}`).join('\n') : '';
+    const prompt = `You are Visio's supportive nutrition coach. Use the saved food log and nutrition values supplied below. Nutrition estimates are approximate. Avoid restrictive dieting, weight-loss pressure, medical diagnosis, or inventing missing values. Be age-appropriate, balanced, and practical. ${enhanced ? 'Give a thoughtful, personalized response.' : 'Give a concise, simpler response while remaining helpful.'}\nSaved nutrition log: ${JSON.stringify(safeLog)}${webText}\nUser: ${text}`;
 
     const parts = [{ text: prompt + (hasImage ? '\nA meal photo is attached. Describe only the foods clearly visible, and say that hidden ingredients cannot be verified from a photo.' : '') }];
     if (hasImage) parts.push({ image: { mimeType: String(image.mimeType || 'image/jpeg'), data: image.data } });
