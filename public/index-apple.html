@@ -836,6 +836,25 @@
   #chatUsageLeft { font-size: 13px; font-weight: 800; letter-spacing: 0.2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   #chatUsageTokens { font-size: 11px; font-weight: 700; padding: 4px 10px; border-radius: 999px; background: rgba(var(--accent-rgb), 0.18); white-space: nowrap; }
   #chatUsageTokens:empty { display: none; }
+  .chat-meta { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; font-size: 11px; opacity: 0.75; margin-top: 6px; }
+  .chat-actions { display: flex; gap: 6px; flex-wrap: wrap; }
+  .chat-act { font: inherit; font-size: 11px; font-weight: 700; border: 0; border-radius: 999px; padding: 4px 10px; background: rgba(var(--accent-rgb), 0.15); color: inherit; cursor: pointer; }
+  .chat-edit-input { width: 100%; box-sizing: border-box; border-radius: 10px; padding: 8px; font: inherit; color: inherit; background: rgba(var(--accent-rgb), 0.08); border: 1px solid rgba(var(--accent-rgb), 0.35); }
+  .chat-edit-row { display: flex; gap: 6px; margin-top: 6px; }
+  .chat-versions { margin-top: 10px; padding-top: 8px; border-top: 1px dashed rgba(var(--accent-rgb), 0.45); font-size: 12.5px; }
+  .chat-versions-title { font-weight: 700; margin-bottom: 6px; }
+  .chat-version { margin-bottom: 10px; }
+  .chat-version-reply { margin-top: 4px; opacity: 0.9; }
+  /* Battery widget choices: the class on .chat-usage-meter (bw-1, bw-2 or bw-3) picks the style */
+  .chat-usage-meter.bw-1 .chat-battery { box-shadow: none; background: rgba(var(--accent-rgb), 0.15); border-radius: 6px; }
+  .chat-usage-meter.bw-1 .chat-battery::before, .chat-usage-meter.bw-1 .chat-battery::after { display: none; }
+  .chat-usage-meter.bw-1 #chatBatteryFill { background: var(--accent); box-shadow: none; }
+  .chat-usage-meter.bw-2 .chat-battery { width: 40px; height: 40px; padding: 0; border: 0; border-radius: 50%; margin-right: 12px; box-shadow: none; background: conic-gradient(var(--accent) calc(var(--pct, 0) * 1%), rgba(var(--accent-rgb), 0.18) 0); -webkit-mask: radial-gradient(farthest-side, transparent 66%, #000 68%); mask: radial-gradient(farthest-side, transparent 66%, #000 68%); }
+  .chat-usage-meter.bw-2 .chat-battery::before, .chat-usage-meter.bw-2 .chat-battery::after, .chat-usage-meter.bw-2 #chatBatteryFill { display: none; }
+  .chat-usage-meter.bw-3 .chat-battery { box-shadow: none; background: transparent; border-width: 2px; }
+  .chat-usage-meter.bw-3 .chat-battery::before { display: none; }
+  .chat-usage-meter.bw-3 #chatBatteryFill { background: repeating-linear-gradient(90deg, var(--accent) 0 calc(20% - 3px), transparent 0 20%); box-shadow: none; }
+
 .chat-thread-bar select { min-width: 0; flex: 1; font-weight: 700; }
 .chat-thread-actions { display: flex; flex: 0 0 auto; gap: 4px; }
 .chat-action-button { width: 38px; height: 38px; padding: 0; display: inline-flex; align-items: center; justify-content: center; }
@@ -1481,7 +1500,7 @@ input.vm-title:focus { border-bottom-color: rgba(var(--accent-rgb), .6); box-sha
         </div>
         <p id="chatPhotoError" class="chat-photo-error" role="alert" aria-live="polite" hidden></p>
 
-        <div class="chat-usage-meter" aria-live="polite"><span class="chat-usage-left"><span class="chat-battery" aria-hidden="true"><span id="chatBatteryFill"></span></span> <span id="chatUsageLeft">Loading tokens…</span></span><span id="chatUsageTokens"></span></div>
+        <div class="chat-usage-meter bw-1" aria-live="polite"><span class="chat-usage-left"><span class="chat-battery" aria-hidden="true"><span id="chatBatteryFill"></span></span> <span id="chatUsageLeft">Loading tokens…</span></span><span id="chatUsageTokens"></span></div>
         <div class="chat-input-row">
           <input type="file" id="chatFileInput" accept="image/*,.jfif,.jfi,.heic,.heif,.heics,.heifs,.avif,.tif,.tiff" style="display:none;" onchange="handleChatPhotoSelected(this)">
           <button type="button" class="icon-btn" onclick="document.getElementById('chatFileInput').click()" title="Add image" aria-label="Add image"><i class="ti ti-photo" aria-hidden="true"></i></button>
@@ -3221,11 +3240,19 @@ async function openBillingPortal() {
 }
 
 // The server is the source of truth for the plan: it reflects verified Stripe webhooks.
-async function syncSubscriptionFromServer() {
+async function syncSubscriptionFromServer(retried = false) {
   try {
     const response = await fetch('/api/status', { cache: 'no-store' });
     if (!response.ok) return;
     const data = await response.json();
+    // This browser keeps its own session token. If the cookie was lost but the token is still saved, restore it so the subscription comes back.
+    let saved = null;
+    try { saved = localStorage.getItem('snapscan_session'); } catch (e) {}
+    if (!data.plan && !retried && saved && saved !== data.sessionToken) {
+      await fetch('/api/restore-session', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ token: saved }) });
+      return syncSubscriptionFromServer(true);
+    }
+    if (data.sessionToken) { try { localStorage.setItem('snapscan_session', data.sessionToken); } catch (e) {} }
     const serverPlan = ['starter', 'plus', 'deluxe'].includes(data.plan) ? data.plan : '';
     window.appState.newYearPass = data.newYearPass === true;
     updateNewYearManage();
@@ -3256,7 +3283,9 @@ function updateChatUsage(usage) {
     ? 'Unlimited tokens'
     : Math.max(0, limit - used).toLocaleString('en-GB') + ' of ' + limit.toLocaleString('en-GB') + ' tokens left today';
   const fill = document.getElementById('chatBatteryFill');
-  if (fill) fill.style.width = limit === null ? '100%' : Math.max(0, Math.min(100, ((limit - used) / limit) * 100)) + '%';
+  const pct = limit === null ? 100 : Math.max(0, Math.min(100, ((limit - used) / limit) * 100));
+  if (fill) fill.style.width = pct + '%';
+  document.querySelector('.chat-usage-meter')?.style.setProperty('--pct', pct);
   updateChatTokenEstimate();
 }
 function updateChatTokenEstimate() {
@@ -4872,17 +4901,123 @@ function renderChatHistory() {
   }
   const offset = Math.max(0, history.length - 40);
   history.slice(-40).forEach((message, k) => {
-    const bubble = document.createElement('div');
-    bubble.className = 'chat-bubble ' + (message.role === 'assistant' ? 'assistant' : 'user');
-    if (message.voiceMemo) {
-      bubble.classList.add('chat-voice');
-      bubble.innerHTML = renderVoiceMemoHTML(message.voiceMemo, { scope: 'chat', index: offset + k });
-    } else {
-      bubble.innerHTML = message.role === 'assistant' ? formatMarkdownToHTML(message.content) : escapeHtml(message.content);
-    }
-    container.append(bubble);
+    container.append(buildChatBubble(message, offset + k));
   });
   renderChatThreadOptions();
+}
+
+// ---- Coach messages: time, edit (keeps earlier versions and the coach's replies), delete ----
+window.openChatVersions = window.openChatVersions || new Set();
+function chatTimeLabel(ts) {
+  const d = ts ? new Date(ts) : null;
+  if (!d || Number.isNaN(d.getTime())) return '';
+  return d.toLocaleString(undefined, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+}
+function chatActionButton(label, handler) {
+  const b = document.createElement('button');
+  b.type = 'button';
+  b.className = 'chat-act';
+  b.textContent = label;
+  b.addEventListener('click', handler);
+  return b;
+}
+function buildChatBubble(message, index) {
+  const bubble = document.createElement('div');
+  bubble.className = 'chat-bubble ' + (message.role === 'assistant' ? 'assistant' : 'user');
+  bubble.dataset.index = String(index);
+  if (message.voiceMemo) {
+    bubble.classList.add('chat-voice');
+    bubble.innerHTML = renderVoiceMemoHTML(message.voiceMemo, { scope: 'chat', index: index });
+  } else {
+    bubble.innerHTML = message.role === 'assistant' ? formatMarkdownToHTML(message.content) : escapeHtml(message.content);
+  }
+  const versions = Array.isArray(message.versions) ? message.versions : [];
+  const open = window.openChatVersions.has(index);
+  const meta = document.createElement('div');
+  meta.className = 'chat-meta';
+  const when = document.createElement('span');
+  when.textContent = chatTimeLabel(message.ts) + (versions.length ? ' · edited' : '');
+  const actions = document.createElement('span');
+  actions.className = 'chat-actions';
+  if (message.role === 'user' && !message.voiceMemo && !message.photo) actions.append(chatActionButton('Edit', () => startEditChat(index)));
+  if (versions.length) actions.append(chatActionButton((open ? 'Hide' : 'Show') + ' versions (' + versions.length + ')', () => toggleChatVersions(index)));
+  actions.append(chatActionButton('Delete', () => deleteChatMessage(index)));
+  meta.append(when, actions);
+  bubble.append(meta);
+  if (versions.length && open) {
+    const panel = document.createElement('div');
+    panel.className = 'chat-versions';
+    const title = document.createElement('div');
+    title.className = 'chat-versions-title';
+    title.textContent = 'Earlier versions of this message';
+    panel.append(title);
+    versions.forEach((v, n) => {
+      const item = document.createElement('div');
+      item.className = 'chat-version';
+      const label = document.createElement('div');
+      label.className = 'chat-meta';
+      label.textContent = 'Version ' + (n + 1) + (v.ts ? ' · ' + chatTimeLabel(v.ts) : '');
+      const text = document.createElement('div');
+      text.innerHTML = escapeHtml(v.content);
+      const said = document.createElement('div');
+      said.className = 'chat-version-reply';
+      said.innerHTML = '<b>Coach said:</b><br>' + (v.reply ? formatMarkdownToHTML(v.reply) : 'No reply was saved for this version.');
+      item.append(label, text, said);
+      panel.append(item);
+    });
+    bubble.append(panel);
+  }
+  return bubble;
+}
+function toggleChatVersions(index) {
+  if (window.openChatVersions.has(index)) window.openChatVersions.delete(index); else window.openChatVersions.add(index);
+  renderChatHistory();
+}
+function startEditChat(index) {
+  const message = getActiveChatThread().messages[index];
+  const bubble = document.querySelector('#chatMessages .chat-bubble[data-index="' + index + '"]');
+  if (!message || message.role !== 'user' || !bubble) return;
+  const box = document.createElement('div');
+  box.className = 'chat-edit';
+  const input = document.createElement('textarea');
+  input.className = 'chat-edit-input';
+  input.rows = 3;
+  input.value = message.content;
+  const row = document.createElement('div');
+  row.className = 'chat-edit-row';
+  row.append(chatActionButton('Save and ask again', () => saveEditChat(index, input.value.trim())), chatActionButton('Cancel', () => renderChatHistory()));
+  box.append(input, row);
+  bubble.replaceChildren(box);
+  input.focus();
+}
+function saveEditChat(index, newText) {
+  const thread = getActiveChatThread();
+  const message = thread.messages[index];
+  if (!message || message.role !== 'user' || !newText) return;
+  if (newText === message.content) return renderChatHistory();
+  const next = thread.messages[index + 1];
+  const reply = next && next.role === 'assistant' ? next.content : '';
+  // Keep the old text, its time and the coach's reply to it, then ask again with the new text.
+  window.pendingEditVersions = (message.versions || []).concat([{ content: message.content, ts: message.ts || '', reply: reply }]);
+  thread.messages.splice(index);
+  thread.updatedAt = Date.now();
+  window.openChatVersions = new Set();
+  saveLocalState();
+  renderChatHistory();
+  document.getElementById('chatInput').value = newText;
+  sendChatMessage();
+}
+function deleteChatMessage(index) {
+  const thread = getActiveChatThread();
+  const message = thread.messages[index];
+  if (!message) return;
+  const withReply = message.role === 'user' && thread.messages[index + 1] && thread.messages[index + 1].role === 'assistant';
+  if (!confirm(withReply ? 'Delete this message and the coach reply?' : 'Delete this message?')) return;
+  thread.messages.splice(index, withReply ? 2 : 1);
+  thread.updatedAt = Date.now();
+  window.openChatVersions = new Set();
+  saveLocalState();
+  renderChatHistory();
 }
 
 const num = v => Number(v) || 0;
@@ -5044,7 +5179,9 @@ Current app stats:
 ${buildNutritionStatsContext()}
 Provide concise, actionable advice using bullet points and clean formatting. Organize advice into short sections with clear Markdown subheadings (### Heading) and make each subheading bold.`;
 
-  const historyEntry = { role: 'user', content: text || 'Meal photo shared.' };
+  const historyEntry = { role: 'user', content: text || 'Meal photo shared.', ts: new Date().toISOString() };
+  if (currentPhoto) historyEntry.photo = true;
+  if (window.pendingEditVersions) { historyEntry.versions = window.pendingEditVersions; window.pendingEditVersions = null; }
   const previousHistory = thread.messages.slice(-8).filter(m => !(m.role === 'assistant' && /built-in coach/.test(String(m.content || ''))));
   if (!thread.title) thread.title = (text || 'Meal photo').slice(0, 32);
   thread.messages.push(historyEntry);
@@ -5070,7 +5207,7 @@ Provide concise, actionable advice using bullet points and clean formatting. Org
       if (!r.ok) throw { code: r.status === 429 ? 'rate_limited' : 'unavailable', message: d.error || ('The server returned ' + r.status) };
       updateChatUsage(d.usage);
       const serverReply = d.reply || "I couldn't process that. Please try asking again!";
-      thread.messages.push({ role: 'assistant', content: serverReply });
+      thread.messages.push({ role: 'assistant', content: serverReply, ts: new Date().toISOString() });
       thread.messages = thread.messages.slice(-40);
       thread.updatedAt = Date.now();
       saveLocalState();
@@ -5096,7 +5233,7 @@ Provide concise, actionable advice using bullet points and clean formatting. Org
     if (currentPhoto) options.images = dataUrlToBlob(currentPhoto);
     const answer = await withRetry(() => sample(turns, options));
     const reply = answer.text || "I couldn't process that. Please try asking again!";
-    thread.messages.push({ role: 'assistant', content: reply });
+    thread.messages.push({ role: 'assistant', content: reply, ts: new Date().toISOString() });
     thread.messages = thread.messages.slice(-40);
     thread.updatedAt = Date.now();
     saveLocalState();
@@ -5105,7 +5242,7 @@ Provide concise, actionable advice using bullet points and clean formatting. Org
   } catch(err) {
     noteAiError(err);
     const errorReply = (err && err.message ? 'The AI could not answer: ' + err.message + '\n\n' : '') + localCoachReply(text, !!currentPhoto, err);
-    thread.messages.push({ role: 'assistant', content: errorReply });
+    thread.messages.push({ role: 'assistant', content: errorReply, ts: new Date().toISOString() });
     thread.messages = thread.messages.slice(-40);
     thread.updatedAt = Date.now();
     saveLocalState();
