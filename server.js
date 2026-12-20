@@ -433,10 +433,10 @@ async function webSnippets(query) {
   if (!key || !query) return [];
   try {
     const r = await fetch('https://api.search.brave.com/res/v1/web/search?count=5&q=' + encodeURIComponent(query), { headers: { 'Accept': 'application/json', 'X-Subscription-Token': key } });
-    if (!r.ok) return [];
+    if (!r.ok) { console.error('Brave search failed', r.status, (await r.text().catch(() => '')).slice(0, 300)); return []; }
     const d = await r.json();
     return (d.web?.results || []).slice(0, 5).map(x => ({ title: String(x.title || ''), url: String(x.url || ''), text: String(x.description || '').replace(/<[^>]+>/g, '') }));
-  } catch (e) { return []; }
+  } catch (e) { console.error('Brave search error', e.message); return []; }
 }
 
 app.post('/api/coach', async (req, res) => {
