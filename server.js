@@ -400,7 +400,18 @@ app.post('/api/scan', async (req, res) => {
     // JSON mode needs an object, so the array is wrapped as {"items": [...]} and unwrapped below.
     const wrapped = system + '\n\nReturn a JSON object with one key, "items", whose value is the JSON array described above.';
     const raw = await generateAI({ system: wrapped, parts, json: true, maxTokens: 2000 });
-    const text = unwrapItems(raw);
+    let text = unwrapItems(raw);
+    // With a web search key, look up exact nutrition values for the foods found and let the model correct its estimates.
+    if (apiKey('BRAVE_API_KEY')) {
+      let names = [];
+      try { names = JSON.parse(text).map(x => String(x.name || '')).filter(Boolean).slice(0, 3); } catch (e) {}
+      const hits = (await Promise.all(names.map(n => webSnippets(n + ' nutrition facts calories per serving')))).flat();
+      if (hits.length) {
+        const webText = hits.map((x, i) => `[${i + 1}] ${x.title} ${x.url}: ${x.text}`).join('\n');
+        const corrected = await generateAI({ system: wrapped + '\n\nWeb nutrition results (use these values for any matching food, and say in the item notes that they came from the web):\n' + webText, parts, json: true, maxTokens: 2000 });
+        text = unwrapItems(corrected);
+      }
+    }
 
     current.scans++; db[id] = current;
     await fs.writeFile(DB, JSON.stringify(db, null, 2));

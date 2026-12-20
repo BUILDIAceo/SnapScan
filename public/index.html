@@ -826,6 +826,17 @@
   .chat-versions-title { font-weight: 700; margin-bottom: 6px; }
   .chat-version { margin-bottom: 10px; }
   .chat-version-reply { margin-top: 4px; opacity: 0.9; }
+  .chat-usage-meter[hidden] { display: none !important; }
+  .chat-usage-meter.bw-1 #chatBatteryFill { background: linear-gradient(90deg, rgb(20, 70, 45), rgb(47, 125, 79)); background: linear-gradient(90deg, color-mix(in srgb, var(--accent) 45%, #000), var(--accent)); box-shadow: none; }
+  /* Voice memos: Apple Voice Memos style row */
+  .vmemo { background: rgba(120, 120, 128, 0.16); border: 0; border-radius: 16px; padding: 10px 12px; box-shadow: none; align-items: center; }
+  .vm-play { width: 36px; height: 36px; border-radius: 50%; background: var(--accent); color: #fff; border: 0; display: inline-flex; align-items: center; justify-content: center; }
+  .vm-body { min-width: 0; }
+  .vmemo .vm-title { font-size: 14px; font-weight: 600; background: transparent !important; border: 0 !important; box-shadow: none !important; padding: 0; color: inherit; width: 100%; }
+  .vm-wave { height: 28px; gap: 2px; }
+  .vm-wave i { width: 3px; border-radius: 2px; background: currentColor; opacity: 0.4; }
+  .vm-meta { font-size: 11px; opacity: 0.65; margin-top: 2px; }
+  .vm-del { opacity: 0.55; background: transparent; border: 0; }
   /* Battery widget choices: the class on .chat-usage-meter (bw-1, bw-2 or bw-3) picks the style */
   .chat-usage-meter.bw-1 .chat-battery { box-shadow: none; background: rgba(var(--accent-rgb), 0.15); border-radius: 6px; }
   .chat-usage-meter.bw-1 .chat-battery::before, .chat-usage-meter.bw-1 .chat-battery::after { display: none; }
@@ -2547,6 +2558,18 @@ function saveLocalState() {
     const at = document.getElementById('dataSavedAt');
     if (at) at.textContent = 'Saved ' + new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
   } catch (e) {
+    try {
+      trimOldThumbs();
+      localStorage.setItem('snapscan_app_state', JSON.stringify(buildSavePayload()));
+      setStorageWarning(false);
+      return;
+    } catch (e2) {}
+    try {
+      (window.appState.loggedMeals || []).forEach(m => { m.thumb = ''; });
+      localStorage.setItem('snapscan_app_state', JSON.stringify(buildSavePayload()));
+      setStorageWarning(false);
+      return;
+    } catch (e3) {}
     console.warn('Could not save SnapScan data', e);
     setStorageWarning(true, e);
   }
@@ -3266,7 +3289,8 @@ function updateChatUsage(usage) {
   const fill = document.getElementById('chatBatteryFill');
   const pct = limit === null ? 100 : Math.max(0, Math.min(100, ((limit - used) / limit) * 100));
   if (fill) fill.style.width = pct + '%';
-  document.querySelector('.chat-usage-meter')?.style.setProperty('--pct', pct);
+  const meter = document.querySelector('.chat-usage-meter');
+  if (meter) { meter.style.setProperty('--pct', pct); meter.hidden = limit === null; }
   updateChatTokenEstimate();
 }
 function updateChatTokenEstimate() {
@@ -5166,6 +5190,7 @@ Provide concise, actionable advice using bullet points and clean formatting. Org
   const previousHistory = thread.messages.slice(-8).filter(m => !(m.role === 'assistant' && /built-in coach/.test(String(m.content || ''))));
   if (!thread.title) thread.title = (text || 'Meal photo').slice(0, 32);
   thread.messages.push(historyEntry);
+  userBubble.replaceWith(buildChatBubble(historyEntry, thread.messages.length - 1));
   thread.updatedAt = Date.now();
   saveLocalState();
   renderChatThreadOptions();
@@ -5193,7 +5218,7 @@ Provide concise, actionable advice using bullet points and clean formatting. Org
       thread.updatedAt = Date.now();
       saveLocalState();
       renderChatThreadOptions();
-      botBubble.innerHTML = formatMarkdownToHTML(serverReply);
+      botBubble.replaceWith(buildChatBubble(thread.messages[thread.messages.length - 1], thread.messages.length - 1));
       messagesContainer.scrollTop = messagesContainer.scrollHeight;
       return;
     }
@@ -5219,7 +5244,7 @@ Provide concise, actionable advice using bullet points and clean formatting. Org
     thread.updatedAt = Date.now();
     saveLocalState();
     renderChatThreadOptions();
-    botBubble.innerHTML = formatMarkdownToHTML(reply);
+    botBubble.replaceWith(buildChatBubble(thread.messages[thread.messages.length - 1], thread.messages.length - 1));
   } catch(err) {
     noteAiError(err);
     const errorReply = (err && err.message ? 'The AI could not answer: ' + err.message + '\n\n' : '') + localCoachReply(text, !!currentPhoto, err);
@@ -5228,7 +5253,7 @@ Provide concise, actionable advice using bullet points and clean formatting. Org
     thread.updatedAt = Date.now();
     saveLocalState();
     renderChatThreadOptions();
-    botBubble.innerHTML = formatMarkdownToHTML(errorReply);
+    botBubble.replaceWith(buildChatBubble(thread.messages[thread.messages.length - 1], thread.messages.length - 1));
   }
   messagesContainer.scrollTop = messagesContainer.scrollHeight;
 }
@@ -5514,7 +5539,23 @@ function toggleJournal() {
   const meals = (window.appState.loggedMeals || []).filter(m => { const d = mealDate(m); return d && localDateString(d) === today; });
   box.innerHTML = '<h3 style="margin:0 0 10px;font-size:16px;font-weight:800;">Today\'s journal</h3>' +
     (meals.length ? meals.slice().reverse().map(mealEntryHTML).join('') : '<p class="sub">Nothing logged today yet.</p>');
+  if (meals.length) {
+    const del = document.createElement('button');
+    del.type = 'button';
+    del.className = 'ghost';
+    del.textContent = "Delete today's journal";
+    del.addEventListener('click', () => deleteTodayJournal(today));
+    box.append(del);
+  }
   box.hidden = false;
+}
+function deleteTodayJournal(today) {
+  if (!confirm("Delete everything in today's journal? This can't be undone.")) return;
+  window.appState.loggedMeals = (window.appState.loggedMeals || []).filter(m => { const d = mealDate(m); return !(d && localDateString(d) === today); });
+  saveLocalState();
+  if (window.saveAppStateToCloud) window.saveAppStateToCloud();
+  document.getElementById('journalBox').hidden = true;
+  renderLog();
 }
 
 function getFilteredMeals() {
