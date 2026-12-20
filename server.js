@@ -249,7 +249,8 @@ app.post('/api/stripe-webhook', express.raw({ type: 'application/json' }), async
 app.post('/api/create-portal-session', async (req, res) => {
   try {
     // Cancel and manage go to the Stripe customer-portal link in PORTAL_LINK when it is set.
-    if (process.env.PORTAL_LINK) return res.json({ url: process.env.PORTAL_LINK });
+    // Only a Stripe billing link counts. Any other value (such as the app's own address) would just reload this page.
+    if (process.env.PORTAL_LINK && /^https:\/\/billing\.stripe\.com\//.test(process.env.PORTAL_LINK)) return res.json({ url: process.env.PORTAL_LINK });
     if (!process.env.STRIPE_SECRET_KEY) {
       return res.status(503).json({ error: 'Subscription settings are not available right now. Please try again later.' });
     }
