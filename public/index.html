@@ -2632,8 +2632,45 @@ async function translateMissingStrings(langCode, missing) {
   return d.translations || {};
 }
 
+// Settings labels without translation keys are translated as a whole panel (cached per language). Original English is kept, so switching back restores it.
+const settingsOriginalText = new WeakMap();
+async function translateSettingsPanel(langCode) {
+  const panel = document.getElementById('tab-settings');
+  if (!panel) return;
+  const nodes = [];
+  const walker = document.createTreeWalker(panel, NodeFilter.SHOW_TEXT);
+  while (walker.nextNode()) {
+    const node = walker.currentNode;
+    const parent = node.parentElement;
+    if (!parent || parent.closest('option, script, style, select, [data-i18n]')) continue;
+    if (!settingsOriginalText.has(node)) {
+      if (!/[A-Za-z]/.test(node.nodeValue)) continue;
+      settingsOriginalText.set(node, node.nodeValue);
+    }
+    nodes.push(node);
+  }
+  if (langCode === 'en') { nodes.forEach(n => { n.nodeValue = settingsOriginalText.get(n); }); return; }
+  const cacheKey = 'snapscan_text_' + langCode;
+  let cache = {};
+  try { cache = JSON.parse(localStorage.getItem(cacheKey) || '{}'); } catch (e) { cache = {}; }
+  const missing = [...new Set(nodes.map(n => settingsOriginalText.get(n).trim()).filter(t => t && !cache[t]))];
+  if (missing.length) {
+    try {
+      const got = await translateMissingStrings(langCode, missing.map(t => [t, t]));
+      Object.assign(cache, got);
+      try { localStorage.setItem(cacheKey, JSON.stringify(cache)); } catch (e) {}
+    } catch (e) { /* keep English if translation fails */ }
+  }
+  nodes.forEach(n => {
+    const en = settingsOriginalText.get(n);
+    const key = en.trim();
+    if (cache[key]) n.nodeValue = en.replace(key, cache[key]);
+  });
+}
+
 async function applyLanguage(langCode) {
   setDocumentLanguage(langCode);
+  translateSettingsPanel(langCode);
   const requestId = ++languageRequestId;
   const english = TRANSLATIONS.en;
   const dict = getLanguageDictionary(langCode);
