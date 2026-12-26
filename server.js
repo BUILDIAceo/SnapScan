@@ -567,7 +567,7 @@ function paidNow(rec) {
   return rec.status === 'past_due' && Boolean(rec.pastDueSince) && Date.now() - Date.parse(rec.pastDueSince) < 30 * 86400000;
 }
 
-// Sends each alarm at the user's own time, once per day. Runs every 30 seconds.
+// Sends each alarm at the user's own time, once per day. Runs every 5 seconds, so a reminder is at most ~5 seconds late.
 const sentToday = new Set();
 setInterval(async () => {
   if (!VAPID_PUBLIC || !VAPID_PRIVATE) return;
@@ -600,7 +600,7 @@ setInterval(async () => {
   } catch (e) {
     console.error('alarm scheduler error', e);
   }
-}, 30000);
+}, 5000);
 
 
 // ---- Deluxe AI tools: meal plan, grocery list, restaurant estimates (Deluxe only) ----
