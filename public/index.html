@@ -6,6 +6,7 @@
 <title>SnapScan</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@3.19.0/dist/tabler-icons.min.css">
 <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=Manrope:wght@400;500;600;700;800&family=Lexend:wght@400;500;600;700&display=swap" rel="stylesheet">
 
 
@@ -1581,8 +1582,8 @@ input.vm-title:focus { border-bottom-color: rgba(var(--accent-rgb), .6); box-sha
 
         <nav class="settings-nav" aria-label="Settings sections">
           <button type="button" class="settings-tab active" data-settings-tab="appearance" aria-pressed="true" onclick="showSettingsGroup('appearance')"><i class="ti ti-palette" aria-hidden="true"></i> Appearance</button>
-          <button type="button" class="settings-tab" data-settings-tab="account" aria-pressed="false" onclick="showSettingsGroup('account')"><i class="ti ti-credit-card" aria-hidden="true"></i> Account &amp; billing</button>
-          <button type="button" class="settings-tab" data-settings-tab="reminders" aria-pressed="false" onclick="showSettingsGroup('reminders')"><i class="ti ti-bell" aria-hidden="true"></i> Reminders</button>
+          <button type="button" class="settings-tab" data-settings-tab="account" aria-pressed="false" onclick="showSettingsGroup('account')"><i class="ti ti-user-circle" aria-hidden="true"></i> Account &amp; billing</button>
+          <button type="button" class="settings-tab" data-settings-tab="reminders" aria-pressed="false" onclick="showSettingsGroup('reminders')"><i class="ti ti-bell-ringing" aria-hidden="true"></i> Reminders</button>
           <button type="button" class="settings-tab" data-settings-tab="data" aria-pressed="false" onclick="showSettingsGroup('data')"><i class="ti ti-database" aria-hidden="true"></i> Data</button>
         </nav>
 
@@ -1590,7 +1591,7 @@ input.vm-title:focus { border-bottom-color: rgba(var(--accent-rgb), .6); box-sha
 
         <section class="studio" aria-labelledby="studioTitle">
           <div class="studio-head">
-            <h3 id="studioTitle">Appearance</h3>
+            <h3 id="studioTitle"><i class="ti ti-palette" aria-hidden="true"></i> Appearance</h3>
             <button type="button" class="ghost studio-reset" onclick="resetPersonalization()"><i class="ti ti-refresh" aria-hidden="true"></i> Reset</button>
           </div>
 
@@ -1606,7 +1607,7 @@ input.vm-title:focus { border-bottom-color: rgba(var(--accent-rgb), .6); box-sha
         </section>
 
         <section class="studio" aria-labelledby="packsTitle" id="themePacksSection">
-          <div class="studio-head"><h3 id="packsTitle">Premium themes</h3><span class="header-pill" style="font-size:11px;padding:4px 10px;">Plus &amp; Deluxe</span></div>
+          <div class="studio-head"><h3 id="packsTitle"><i class="ti ti-paint" aria-hidden="true"></i> Premium themes</h3><span class="header-pill" style="font-size:11px;padding:4px 10px;">Plus &amp; Deluxe</span></div>
           <p class="plan-status" style="margin:0;">Starter unlocks 3 theme packs. SnapScan+ unlocks 6 more and includes the Starter packs. Deluxe unlocks all 15. Free themes stay available to everyone.</p>
           <div class="theme-pack-grid" id="themePackGrid"></div>
           <div class="field">
@@ -1642,7 +1643,7 @@ input.vm-title:focus { border-bottom-color: rgba(var(--accent-rgb), .6); box-sha
         </div>
 
         <section class="studio" aria-labelledby="motionTitle">
-          <div class="studio-head"><h3 id="motionTitle">Outlines &amp; motion</h3><span class="swatch-name">Applies instantly</span></div>
+          <div class="studio-head"><h3 id="motionTitle"><i class="ti ti-wave-sine" aria-hidden="true"></i> Outlines &amp; motion</h3><span class="swatch-name">Applies instantly</span></div>
 
           <div class="field">
             <span class="field-label" id="lblMotionStyle"><i class="ti ti-wave-sine" aria-hidden="true"></i> Motion style</span>
@@ -1673,8 +1674,6 @@ input.vm-title:focus { border-bottom-color: rgba(var(--accent-rgb), .6); box-sha
 </div>
           </div>
         </section>
-
-        </div>
 
         <div class="settings-group" data-settings-group="data" hidden>
         <section class="studio" aria-labelledby="dataTitle">
@@ -1870,12 +1869,13 @@ input.vm-title:focus { border-bottom-color: rgba(var(--accent-rgb), .6); box-sha
         <div style="margin-top:20px; border-top:1px solid var(--control-border); padding-top:16px;">
           <button type="button" class="primary full" onclick="openProfileModal()"><i class="ti ti-user-edit"></i> <span data-i18n="btn_edit_profile">Edit Health Profile & Allergies</span></button>
         </div>
+        </div>
 
         <div class="settings-group" data-settings-group="reminders" hidden>
         <section class="studio" aria-label="Meal reminders">
           <div class="reminder-settings">
             <div class="reminder-heading">
-              <div><h4 data-i18n="reminder_title">Meal reminders</h4><p data-i18n="reminder_sub">Choose when SnapScan should nudge you to log a meal.</p></div>
+              <div><h4 data-i18n="reminder_title"><i class="ti ti-bell" aria-hidden="true"></i> Meal reminders</h4><p data-i18n="reminder_sub">Choose when SnapScan should nudge you to log a meal.</p></div>
               <button type="button" id="reminderPermissionBtn" class="plan-button" onclick="enableMealReminders()">Enable notifications</button>
             </div>
             <div class="reminder-times" aria-label="Meal reminder times" data-i18n-aria-label="reminder_times">
