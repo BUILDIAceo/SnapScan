@@ -211,8 +211,9 @@
   @media (min-width: 768px) {
     .app { max-width: 1120px; padding: 28px 32px 100px; }
   }
+  /* Desktops and large monitors: fill the whole window, with side padding that grows with it. */
   @media (min-width: 1200px) {
-    .app { max-width: 1320px; }
+    .app { max-width: none; padding-inline: clamp(32px, 4vw, 120px); }
   }
 
   /* Modals */
@@ -3303,7 +3304,28 @@ async function syncSubscriptionFromServer(retried = false) {
     // Offline or server down: keep whatever was saved locally.
   }
 }
-document.addEventListener("DOMContentLoaded", async () => { updateNewYearVisibility(); await loadPaymentConfig(); await syncSubscriptionFromServer(); updateMotionLocks(); renderExtraAlarms(); renderDeluxePanel(); initChatUsage(); updateNewYearVisibility(); setupTabDrag(); });
+// A redeploy wipes the server's push subscription and alarm times. If this device had reminders on, register it again and resend the alarms.
+async function resyncServerReminders() {
+  const state = window.appState.mealReminders;
+  if (!state || !state.serverPush || !window.appState.subscriptionPlan) return;
+  if (!('Notification' in window) || Notification.permission !== 'granted' || !('serviceWorker' in navigator) || !('PushManager' in window)) return;
+  try {
+    const reg = await navigator.serviceWorker.register('sw.js');
+    const { publicKey } = await (await fetch('/api/push/key')).json();
+    if (!publicKey) return;
+    let sub = await reg.pushManager.getSubscription();
+    if (!sub) sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: urlBase64ToUint8Array(publicKey) });
+    const res = await fetch('/api/push/subscribe', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ subscription: sub.toJSON() })
+    });
+    if (res.ok) await pushAlarmsToServer();
+  } catch (error) {
+    console.warn('Could not restore reminders:', error);
+  }
+}
+
+document.addEventListener("DOMContentLoaded", async () => { updateNewYearVisibility(); await loadPaymentConfig(); await syncSubscriptionFromServer(); await resyncServerReminders(); updateMotionLocks(); renderExtraAlarms(); renderDeluxePanel(); initChatUsage(); updateNewYearVisibility(); setupTabDrag(); });
 
 // Daily AI Coach token budget: one token per letter the user types.
 const CHAT_TOKEN_LIMIT_FALLBACK = 1000;
