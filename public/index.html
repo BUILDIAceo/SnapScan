@@ -816,6 +816,25 @@
 .chat-table { border-collapse: collapse; width: 100%; font-size: 0.92em; }
 .chat-table th, .chat-table td { border: 1px solid rgba(128, 128, 128, 0.35); padding: 6px 8px; text-align: left; vertical-align: top; }
 .chat-table th { font-weight: 800; background: rgba(var(--accent-rgb), 0.12); }
+/* Health goal cards (Deluxe) */
+.goal-summary { display: grid; gap: 6px; margin-bottom: 12px; font-size: 13px; }
+.goal-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 12px; margin-bottom: 14px; }
+.goal-card { border-radius: 16px; padding: 14px; background: rgba(var(--accent-rgb), 0.06); border: 1px solid rgba(var(--accent-rgb), 0.16); border-left: 4px solid var(--goal-color); min-width: 0; }
+.goal-card.goal-done { opacity: 0.72; }
+.goal-top { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; font-size: 11px; }
+.goal-badge { display: inline-flex; align-items: center; gap: 4px; padding: 3px 8px; border-radius: 999px; background: rgba(128, 128, 128, 0.12); color: var(--goal-color); font-weight: 800; text-transform: uppercase; letter-spacing: 0.04em; }
+.goal-deadline { color: var(--text-soft); font-weight: 700; }
+.goal-title { margin: 8px 0 6px; font-size: 15px; font-weight: 800; line-height: 1.3; overflow-wrap: anywhere; }
+.goal-check { font-size: 11px; background: var(--goal-color); color: #fff; border-radius: 999px; padding: 2px 7px; vertical-align: middle; }
+.goal-bar { height: 8px; border-radius: 999px; background: rgba(128, 128, 128, 0.18); overflow: hidden; margin-top: 6px; }
+.goal-bar span { display: block; height: 100%; background: var(--goal-color); border-radius: 999px; transition: width 0.4s ease; }
+.goal-meta { display: flex; justify-content: space-between; gap: 8px; font-size: 12px; margin-top: 6px; color: var(--text-soft); }
+.goal-meta b { color: var(--goal-color); }
+.goal-note { font-size: 12px; color: var(--text-soft); margin: 8px 0 0; }
+.goal-actions { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-top: 10px; }
+.goal-actions input { width: 90px; padding: 6px 8px; }
+.goal-form { display: grid; gap: 8px; margin-top: 4px; }
+.goal-form-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 8px; }
 .chat-input-row #chatInput { min-width: 0; width: 0; flex: 1 1 0; }
 .chat-input-row .send-icon-btn { width: 44px; height: 44px; padding: 0 !important; border-radius: 50% !important; flex: 0 0 44px; }
 .chat-photo-error { margin: 6px 2px; color: var(--danger-text); font-size: 11px; }
@@ -1469,7 +1488,7 @@ input.vm-title:focus { border-bottom-color: rgba(var(--accent-rgb), .6); box-sha
       <div class="calc-card" style="padding:12px 16px; margin-bottom:12px; display:flex; align-items:center; justify-content:space-between; background:var(--glass-fill-strong);">
         <div>
           <span id="chatActiveContextLbl" style="font-size:11px; font-weight:700; text-transform:uppercase; color:var(--accent-text); letter-spacing:0.05em;" data-i18n="chat_context_lbl">Active Profile & AI Language Context</span>
-          <div style="font-size:13px; font-weight:600; color:var(--text);" id="chatContextSummary">Loading context...</div>
+          <div style="font-size:13px; font-weight:600; color:var(--text);" id="chatContextSummary"></div>
         </div>
         <button type="button" class="ghost" style="font-size:12px;" onclick="openProfileModal()"><i class="ti ti-edit"></i> <span data-i18n="btn_edit_profile">Edit Profile</span></button>
       </div>
@@ -1500,7 +1519,7 @@ input.vm-title:focus { border-bottom-color: rgba(var(--accent-rgb), .6); box-sha
         </div>
         <p id="chatPhotoError" class="chat-photo-error" role="alert" aria-live="polite" hidden></p>
 
-        <div class="chat-usage-meter bw-1" aria-live="polite"><span class="chat-usage-left"><span class="chat-battery" aria-hidden="true"><span id="chatBatteryFill"></span></span> <span id="chatUsageLeft">Loading tokens…</span></span><span id="chatUsageTokens"></span></div>
+        <div class="chat-usage-meter bw-1" aria-live="polite"><span class="chat-usage-left"><span class="chat-battery" aria-hidden="true"><span id="chatBatteryFill"></span></span> <span id="chatUsageLeft"></span></span><span id="chatUsageTokens"></span></div>
         <div class="chat-input-row">
           <input type="file" id="chatFileInput" accept="image/*,.jfif,.jfi,.heic,.heif,.heics,.heifs,.avif,.tif,.tiff" style="display:none;" onchange="handleChatPhotoSelected(this)">
           <button type="button" class="icon-btn" onclick="document.getElementById('chatFileInput').click()" title="Add image" aria-label="Add image"><i class="ti ti-photo" aria-hidden="true"></i></button>
@@ -2039,6 +2058,7 @@ const TRANSLATIONS = {
     plan_status_none: "No plan selected",
     plan_status_plus: "Selected: SnapScan+",
     plan_status_deluxe: "Selected: SnapScan Deluxe",
+    plan_status_newyear: "You have the SnapScan New Year Pass",
     plan_status_starter: "Selected: SnapScan Starter",
     language_loading: "Translating interface…",
     language_failed: "Some translations are unavailable right now.",
@@ -2515,7 +2535,7 @@ function loadSavedLocalState() {
       if (parsed.timezone) window.appState.timezone = parsed.timezone;
       if (parsed.profile) window.appState.profile = parsed.profile;
       if (parsed.loggedMeals) window.appState.loggedMeals = parsed.loggedMeals;
-      if (Array.isArray(parsed.deluxeGoals)) window.appState.deluxeGoals = parsed.deluxeGoals.slice(0, 10).map(g => String(g).slice(0, 120));
+      if (Array.isArray(parsed.deluxeGoals)) window.appState.deluxeGoals = parsed.deluxeGoals.slice(0, 10).map(normalizeDeluxeGoal);
       if (parsed.tdeeTargets) window.appState.tdeeTargets = { ...window.appState.tdeeTargets, ...parsed.tdeeTargets };
       if (Array.isArray(parsed.bodyFatHistory)) window.appState.bodyFatHistory = parsed.bodyFatHistory;
       if (parsed.rgbColor) window.appState.rgbColor = parsed.rgbColor;
@@ -3052,17 +3072,131 @@ function buildWeeklyReport() {
     '<li>Most logged: ' + (top || 'none') + '</li></ul>';
 }
 
+const MAX_DELUXE_GOALS = 10;
+const GOAL_CATEGORIES = {
+  nutrition: { label: 'Nutrition', icon: 'ti-apple', color: '#2e9e5b' },
+  activity: { label: 'Activity', icon: 'ti-run', color: '#2f7de1' },
+  body: { label: 'Body', icon: 'ti-scale', color: '#9b59d0' },
+  sleep: { label: 'Sleep', icon: 'ti-moon', color: '#5b6cf0' },
+  hydration: { label: 'Hydration', icon: 'ti-droplet', color: '#14a3c7' },
+  other: { label: 'Other', icon: 'ti-target', color: '#e0822a' }
+};
+
+// Accepts both the old text-only goals and the new structured goals.
+function normalizeDeluxeGoal(raw) {
+  if (typeof raw === 'string') {
+    return { id: Date.now() + Math.random(), title: raw.slice(0, 120), category: 'other', target: 0, current: 0, unit: '', deadline: '', note: '', done: false };
+  }
+  const goal = raw && typeof raw === 'object' ? raw : {};
+  return {
+    id: goal.id ?? Date.now() + Math.random(),
+    title: String(goal.title || 'Goal').slice(0, 80),
+    category: GOAL_CATEGORIES[goal.category] ? goal.category : 'other',
+    target: Math.max(0, Number(goal.target) || 0),
+    current: Math.max(0, Number(goal.current) || 0),
+    unit: String(goal.unit || '').slice(0, 20),
+    deadline: /^\d{4}-\d{2}-\d{2}$/.test(goal.deadline || '') ? goal.deadline : '',
+    note: String(goal.note || '').slice(0, 200),
+    done: goal.done === true
+  };
+}
+
+function goalProgress(goal) {
+  if (!goal.target) return 0;
+  return Math.max(0, Math.min(1, goal.current / goal.target));
+}
+
+function daysUntil(dateString) {
+  if (!dateString) return null;
+  const today = new Date(); today.setHours(0, 0, 0, 0);
+  return Math.round((new Date(dateString + 'T00:00:00') - today) / 86400000);
+}
+
 function addDeluxeGoal() {
-  const input = document.getElementById('goalInput');
-  const value = (input && input.value || '').trim().slice(0, 120);
-  if (!value || window.appState.deluxeGoals.length >= 10) return;
-  window.appState.deluxeGoals.push(value);
-  saveLocalState(); input.value = ''; renderDeluxePanel();
+  const field = id => (document.getElementById(id)?.value || '').trim();
+  const title = field('goalTitle').slice(0, 80);
+  if (!title || window.appState.deluxeGoals.length >= MAX_DELUXE_GOALS) return;
+  const category = GOAL_CATEGORIES[field('goalCategory')] ? field('goalCategory') : 'other';
+  const goal = normalizeDeluxeGoal({
+    id: Date.now(),
+    title,
+    category,
+    target: Number(field('goalTarget')),
+    current: Number(field('goalCurrent')),
+    unit: field('goalUnit'),
+    deadline: field('goalDeadline'),
+    note: field('goalNote')
+  });
+  window.appState.deluxeGoals.push(goal);
+  saveLocalState(); renderDeluxePanel();
+}
+
+function updateDeluxeGoalProgress(index) {
+  const goal = window.appState.deluxeGoals[index];
+  const value = Number(document.getElementById('goalProgress_' + index)?.value);
+  if (!goal || !Number.isFinite(value) || value < 0) return;
+  goal.current = value;
+  goal.done = goal.target > 0 && value >= goal.target;
+  saveLocalState(); renderDeluxePanel();
+}
+
+function toggleDeluxeGoalDone(index) {
+  const goal = window.appState.deluxeGoals[index];
+  if (!goal) return;
+  goal.done = !goal.done;
+  saveLocalState(); renderDeluxePanel();
 }
 
 function removeDeluxeGoal(index) {
   window.appState.deluxeGoals.splice(index, 1);
   saveLocalState(); renderDeluxePanel();
+}
+
+function renderDeluxeGoalCard(goal, index) {
+  const cat = GOAL_CATEGORIES[goal.category] || GOAL_CATEGORIES.other;
+  const pct = Math.round(goalProgress(goal) * 100);
+  const left = daysUntil(goal.deadline);
+  const deadlineText = left === null ? 'No deadline' : left < 0 ? 'Deadline passed' : left === 0 ? 'Due today' : left + ' days left';
+  const amount = goal.target
+    ? escapeHTMLText(String(goal.current)) + ' / ' + escapeHTMLText(String(goal.target)) + ' ' + escapeHTMLText(goal.unit)
+    : 'No target set';
+  return '<div class="goal-card' + (goal.done ? ' goal-done' : '') + '" style="--goal-color:' + cat.color + ';">' +
+    '<div class="goal-top"><span class="goal-badge"><i class="ti ' + cat.icon + '" aria-hidden="true"></i> ' + cat.label + '</span><span class="goal-deadline">' + deadlineText + '</span></div>' +
+    '<h4 class="goal-title">' + escapeHTMLText(goal.title) + (goal.done ? ' <span class="goal-check">Done</span>' : '') + '</h4>' +
+    (goal.target
+      ? '<div class="goal-bar" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="' + pct + '"><span style="width:' + pct + '%"></span></div><div class="goal-meta"><b>' + pct + '%</b><span>' + amount + '</span></div>'
+      : '<div class="goal-meta"><span>' + amount + '</span></div>') +
+    (goal.note ? '<p class="goal-note">' + escapeHTMLText(goal.note) + '</p>' : '') +
+    '<div class="goal-actions">' +
+      (goal.target ? '<input type="number" min="0" step="any" id="goalProgress_' + index + '" value="' + goal.current + '" aria-label="Current value"><button type="button" class="plan-button" style="width:auto;" onclick="updateDeluxeGoalProgress(' + index + ')">Update</button>' : '') +
+      '<button type="button" class="plan-button" style="width:auto;" onclick="toggleDeluxeGoalDone(' + index + ')">' + (goal.done ? 'Mark active' : 'Mark done') + '</button>' +
+      '<button type="button" class="plan-button" style="width:auto;" onclick="removeDeluxeGoal(' + index + ')">Remove</button>' +
+    '</div></div>';
+}
+
+function renderDeluxeGoalsPanel(goals) {
+  const done = goals.filter(g => g.done).length;
+  const overall = goals.length ? Math.round(goals.reduce((sum, g) => sum + (g.done ? 1 : goalProgress(g)), 0) / goals.length * 100) : 0;
+  const summary = goals.length
+    ? '<div class="goal-summary"><div><b>' + done + '</b> of ' + goals.length + ' complete</div><div class="goal-bar"><span style="width:' + overall + '%"></span></div><div>' + overall + '% overall</div></div>'
+    : '';
+  const cards = goals.length ? '<div class="goal-grid">' + goals.map(renderDeluxeGoalCard).join('') + '</div>' : '<p class="reminder-status">No goals yet. Add your first one below.</p>';
+  const categoryOptions = Object.entries(GOAL_CATEGORIES).map(([key, cat]) => '<option value="' + key + '">' + cat.label + '</option>').join('');
+  const form = goals.length >= MAX_DELUXE_GOALS
+    ? '<p class="reminder-status">You have reached the limit of ' + MAX_DELUXE_GOALS + ' goals. Remove one to add another.</p>'
+    : '<div class="goal-form">' +
+        '<input type="text" id="goalTitle" maxlength="80" placeholder="e.g. Eat 5 portions of vegetables a day">' +
+        '<div class="goal-form-row">' +
+          '<select id="goalCategory" aria-label="Category">' + categoryOptions + '</select>' +
+          '<input type="number" id="goalCurrent" min="0" step="any" placeholder="Current" aria-label="Current value">' +
+          '<input type="number" id="goalTarget" min="0" step="any" placeholder="Target" aria-label="Target value">' +
+          '<input type="text" id="goalUnit" maxlength="20" placeholder="Unit, e.g. kg" aria-label="Unit">' +
+          '<input type="date" id="goalDeadline" aria-label="Deadline">' +
+        '</div>' +
+        '<input type="text" id="goalNote" maxlength="200" placeholder="Note (optional)">' +
+        '<button type="button" class="plan-button" style="width:auto;justify-self:start;" onclick="addDeluxeGoal()"><i class="ti ti-plus" aria-hidden="true"></i> Add goal</button>' +
+      '</div>';
+  return summary + cards + form;
 }
 
 function deluxeContext() {
@@ -3141,11 +3275,8 @@ function renderDeluxePanel() {
   const goalsBox = document.getElementById('deluxeGoalsBox');
   if (goalsBox) {
     const goals = window.appState.deluxeGoals || [];
-    // (plan cards shown in Settings are repeated here)
-    const goalList = goals.map((g, i) => '<li>' + escapeHTMLText(g) + ' <button type="button" class="plan-button" style="width:auto;padding:2px 8px;" onclick="removeDeluxeGoal(' + i + ')">Remove</button></li>').join('');
     goalsBox.innerHTML = '<div class="studio" style="margin-bottom:14px;"><div class="studio-head"><h3>Health goals</h3><span class="header-pill" style="font-size:11px;padding:4px 10px;">Deluxe</span></div>' +
-      (allowed ? '<ul class="plan-features">' + (goalList || '<li>No goals yet.</li>') + '</ul>' +
-      '<div style="display:flex;gap:8px;"><input type="text" id="goalInput" maxlength="120" placeholder="e.g. Eat vegetables with dinner" style="flex:1;"><button type="button" class="plan-button" style="width:auto;" onclick="addDeluxeGoal()">Add</button></div>' : lockNote) + '</div>';
+      (allowed ? renderDeluxeGoalsPanel(goals) : lockNote) + '</div>';
   }
 
   const aiBox = document.getElementById('deluxeAiBox');
@@ -3403,7 +3534,8 @@ function updatePlanSelectionText(dict = getLanguageDictionary(window.appState.la
   });
   const status = document.getElementById('planStatus');
   if (status) {
-    const key = selected === 'starter' ? 'plan_status_starter' : selected === 'plus' ? 'plan_status_plus' : selected === 'deluxe' ? 'plan_status_deluxe' : 'plan_status_none';
+    // A New Year Pass holder is on Deluxe features even when no plan is stored, so don't show "No plan selected".
+    const key = window.appState.newYearPass === true ? 'plan_status_newyear' : selected === 'starter' ? 'plan_status_starter' : selected === 'plus' ? 'plan_status_plus' : selected === 'deluxe' ? 'plan_status_deluxe' : 'plan_status_none';
     status.textContent = dict[key] || TRANSLATIONS.en[key];
   }
   const cancelButton = document.getElementById('cancelPlanBtn');
