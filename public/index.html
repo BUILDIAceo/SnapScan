@@ -835,6 +835,10 @@
 .goal-actions input { width: 90px; padding: 6px 8px; }
 .goal-form { display: grid; gap: 8px; margin-top: 4px; }
 .goal-form-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 8px; }
+/* Settings sub-menus */
+.settings-nav { display: flex; flex-wrap: wrap; gap: 8px; margin: 14px 0 18px; }
+.settings-tab { display: inline-flex; align-items: center; gap: 6px; width: auto; padding: 9px 14px; border-radius: var(--pill); font-size: 13px; font-weight: 700; background: var(--control-fill); color: var(--text); border: 1px solid var(--control-border); }
+.settings-tab.active { background: var(--accent); color: var(--on-accent); border-color: transparent; }
 .chat-input-row #chatInput { min-width: 0; width: 0; flex: 1 1 0; }
 .chat-input-row .send-icon-btn { width: 44px; height: 44px; padding: 0 !important; border-radius: 50% !important; flex: 0 0 44px; }
 .chat-photo-error { margin: 6px 2px; color: var(--danger-text); font-size: 11px; }
@@ -1575,6 +1579,14 @@ input.vm-title:focus { border-bottom-color: rgba(var(--accent-rgb), .6); box-sha
         <h2 data-i18n="settings_title">App & Theme Settings</h2>
         <p class="sub" data-i18n="settings_sub">Customize appearance, language, measurement units, and profile options.</p>
 
+        <nav class="settings-nav" aria-label="Settings sections">
+          <button type="button" class="settings-tab active" data-settings-tab="appearance" aria-pressed="true" onclick="showSettingsGroup('appearance')"><i class="ti ti-palette" aria-hidden="true"></i> Appearance</button>
+          <button type="button" class="settings-tab" data-settings-tab="account" aria-pressed="false" onclick="showSettingsGroup('account')"><i class="ti ti-credit-card" aria-hidden="true"></i> Account &amp; billing</button>
+          <button type="button" class="settings-tab" data-settings-tab="data" aria-pressed="false" onclick="showSettingsGroup('data')"><i class="ti ti-database" aria-hidden="true"></i> Data</button>
+        </nav>
+
+        <div class="settings-group" data-settings-group="appearance">
+
         <section class="studio" aria-labelledby="studioTitle">
           <div class="studio-head">
             <h3 id="studioTitle">Appearance</h3>
@@ -1676,6 +1688,9 @@ input.vm-title:focus { border-bottom-color: rgba(var(--accent-rgb), .6); box-sha
           </div>
         </section>
 
+        </div>
+
+        <div class="settings-group" data-settings-group="data" hidden>
         <section class="studio" aria-labelledby="dataTitle">
           <div class="studio-head"><h3 id="dataTitle">Your data</h3><span class="swatch-name" id="dataSavedAt" aria-live="polite"></span></div>
           <p class="plan-status" style="margin:0;">Meals, voice memos and settings are kept on this device and carry over when the app is updated. Export a backup before big changes, or to move to another device.</p>
@@ -1688,6 +1703,9 @@ input.vm-title:focus { border-bottom-color: rgba(var(--accent-rgb), .6); box-sha
           <p class="plan-status" id="dataStatus" aria-live="polite" style="margin:0;"></p>
         </section>
 
+        </div>
+
+        <div class="settings-group" data-settings-group="account" hidden>
         <!-- Language and Measurement System -->
         <div class="field-grid" style="margin-bottom:20px;">
           <div class="field">
@@ -1863,6 +1881,7 @@ input.vm-title:focus { border-bottom-color: rgba(var(--accent-rgb), .6); box-sha
 
         <div style="margin-top:20px; border-top:1px solid var(--control-border); padding-top:16px;">
           <button type="button" class="primary full" onclick="openProfileModal()"><i class="ti ti-user-edit"></i> <span data-i18n="btn_edit_profile">Edit Health Profile & Allergies</span></button>
+        </div>
         </div>
       </div>
     </div>
@@ -3070,6 +3089,16 @@ function buildWeeklyReport() {
     '<li>Average calories: ' + avgKcal + ' kcal (target ' + Math.round(target.kcal || 0) + ')</li>' +
     '<li>Average protein: ' + avgProtein + ' g (target ' + Math.round(target.protein || 0) + ' g)</li>' +
     '<li>Most logged: ' + (top || 'none') + '</li></ul>';
+}
+
+// Settings sub-menus: show one group at a time.
+function showSettingsGroup(name) {
+  document.querySelectorAll('[data-settings-group]').forEach(group => { group.hidden = group.dataset.settingsGroup !== name; });
+  document.querySelectorAll('[data-settings-tab]').forEach(button => {
+    const active = button.dataset.settingsTab === name;
+    button.classList.toggle('active', active);
+    button.setAttribute('aria-pressed', String(active));
+  });
 }
 
 const MAX_DELUXE_GOALS = 10;
