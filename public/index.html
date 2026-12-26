@@ -1582,6 +1582,7 @@ input.vm-title:focus { border-bottom-color: rgba(var(--accent-rgb), .6); box-sha
         <nav class="settings-nav" aria-label="Settings sections">
           <button type="button" class="settings-tab active" data-settings-tab="appearance" aria-pressed="true" onclick="showSettingsGroup('appearance')"><i class="ti ti-palette" aria-hidden="true"></i> Appearance</button>
           <button type="button" class="settings-tab" data-settings-tab="account" aria-pressed="false" onclick="showSettingsGroup('account')"><i class="ti ti-credit-card" aria-hidden="true"></i> Account &amp; billing</button>
+          <button type="button" class="settings-tab" data-settings-tab="reminders" aria-pressed="false" onclick="showSettingsGroup('reminders')"><i class="ti ti-bell" aria-hidden="true"></i> Reminders</button>
           <button type="button" class="settings-tab" data-settings-tab="data" aria-pressed="false" onclick="showSettingsGroup('data')"><i class="ti ti-database" aria-hidden="true"></i> Data</button>
         </nav>
 
@@ -1613,21 +1614,6 @@ input.vm-title:focus { border-bottom-color: rgba(var(--accent-rgb), .6); box-sha
             <div class="custom-theme-list" id="customThemeList"></div>
             <button type="button" class="plan-button" id="saveThemeBtn" onclick="saveCurrentTheme()" style="width:auto;padding:9px 14px;margin-top:8px;"><i class="ti ti-plus" aria-hidden="true"></i> Save current look as theme</button>
           </div>
-            <article class="plan-card plan-card-featured" id="newYearCard" hidden>
-              <div class="plan-heading"><h4>SnapScan New Year Pass</h4><span class="plan-price">£49.99 <small>/ first year</small></span></div>
-              <p>Full Deluxe power at a New Year discount, built to keep you on track all of 2027. Limited offer, 26 Dec to 31 Jan.</p>
-              <ul class="plan-features plan-features-deluxe">
-                <li>Unlimited AI meal scans</li>
-                <li>24/7 AI Nutrition Coach</li>
-                <li>Meal plans and leftover recipes</li>
-                <li>Restaurant and takeaway menu scanner</li>
-                <li>1-year and all-time charts</li>
-                <li>Downloadable weekly nutrition reports</li>
-                <li>All 15 premium theme packs</li>
-              </ul>
-              <button type="button" class="plan-button" data-plan="newYear" aria-pressed="false" onclick="selectSubscriptionPlan('newYear')"><span data-plan-label data-i18n="plan_choose">Choose plan</span></button>
-            </article>
-          <div id="newYearManageRow" class="plan-action-row" hidden><p class="plan-status" style="margin:0;">You have the New Year Pass. You can cancel or change it at any time.</p><button type="button" class="plan-cancel" onclick="openBillingPortal()">Manage / cancel New Year Pass</button></div>
           <p class="plan-status" id="themeStatus" aria-live="polite"></p>
         </section>
 
@@ -1692,7 +1678,7 @@ input.vm-title:focus { border-bottom-color: rgba(var(--accent-rgb), .6); box-sha
 
         <div class="settings-group" data-settings-group="data" hidden>
         <section class="studio" aria-labelledby="dataTitle">
-          <div class="studio-head"><h3 id="dataTitle">Your data</h3><span class="swatch-name" id="dataSavedAt" aria-live="polite"></span></div>
+          <div class="studio-head"><h3 id="dataTitle"><i class="ti ti-database" aria-hidden="true"></i> Your data</h3><span class="swatch-name" id="dataSavedAt" aria-live="polite"></span></div>
           <p class="plan-status" style="margin:0;">Meals, voice memos and settings are kept on this device and carry over when the app is updated. Export a backup before big changes, or to move to another device.</p>
           <div id="storageWarning" class="storage-warning" hidden><b id="storageWarningTitle">Storage is full.</b> <span id="storageWarningText">Recent changes may not be saved. Export a backup, then delete old voice memos.</span></div>
           <div style="display:flex; gap:8px; flex-wrap:wrap;">
@@ -1821,8 +1807,23 @@ input.vm-title:focus { border-bottom-color: rgba(var(--accent-rgb), .6); box-sha
         </div>
 
         <section class="plans-section" aria-labelledby="plansTitle">
-          <h3 id="plansTitle" data-i18n="plans_title">Choose a plan</h3>
+          <h3 id="plansTitle" data-i18n="plans_title"><i class="ti ti-credit-card" aria-hidden="true"></i> Choose a plan</h3>
+          <div id="newYearManageRow" class="plan-action-row" hidden><p class="plan-status" style="margin:0;">You have the New Year Pass. You can cancel or change it at any time.</p><button type="button" class="plan-cancel" onclick="openBillingPortal()">Manage / cancel New Year Pass</button></div>
           <div class="plan-grid">
+            <article class="plan-card plan-card-featured" id="newYearCard" hidden>
+              <div class="plan-heading"><h4>SnapScan New Year Pass</h4><span class="plan-price">£49.99 <small>/ first year</small></span></div>
+              <p>Full Deluxe power at a New Year discount, built to keep you on track all of 2027. Limited offer, 26 Dec to 31 Jan.</p>
+              <ul class="plan-features plan-features-deluxe">
+                <li>Unlimited AI meal scans</li>
+                <li>24/7 AI Nutrition Coach</li>
+                <li>Meal plans and leftover recipes</li>
+                <li>Restaurant and takeaway menu scanner</li>
+                <li>1-year and all-time charts</li>
+                <li>Downloadable weekly nutrition reports</li>
+                <li>All 15 premium theme packs</li>
+              </ul>
+              <button type="button" class="plan-button" data-plan="newYear" aria-pressed="false" onclick="selectSubscriptionPlan('newYear')"><span data-plan-label data-i18n="plan_choose">Choose plan</span></button>
+            </article>
                         <article class="plan-card">
               <div class="plan-heading"><h4>SnapScan Starter</h4><span class="plan-price">£4.99 <small>/ <span data-i18n="plan_month">per month</span></small></span></div>
               <p>The perfect step up from Free for consistent daily calorie and macro tracking.</p>
@@ -1863,6 +1864,15 @@ input.vm-title:focus { border-bottom-color: rgba(var(--accent-rgb), .6); box-sha
               <button type="button" class="plan-button" data-plan="deluxe" aria-pressed="false" onclick="selectSubscriptionPlan('deluxe')"><span data-plan-label data-i18n="plan_choose">Choose plan</span></button>
             </article>
           </div>
+          <div class="plan-action-row"><p id="planStatus" class="plan-status" aria-live="polite" data-i18n="plan_status_none">No plan selected</p><button type="button" id="cancelPlanBtn" class="plan-cancel" onclick="openBillingPortal()" data-i18n="plan_cancel" style="display:none;">Manage / cancel plan</button></div>
+        </section>
+
+        <div style="margin-top:20px; border-top:1px solid var(--control-border); padding-top:16px;">
+          <button type="button" class="primary full" onclick="openProfileModal()"><i class="ti ti-user-edit"></i> <span data-i18n="btn_edit_profile">Edit Health Profile & Allergies</span></button>
+        </div>
+
+        <div class="settings-group" data-settings-group="reminders" hidden>
+        <section class="studio" aria-label="Meal reminders">
           <div class="reminder-settings">
             <div class="reminder-heading">
               <div><h4 data-i18n="reminder_title">Meal reminders</h4><p data-i18n="reminder_sub">Choose when SnapScan should nudge you to log a meal.</p></div>
@@ -1876,12 +1886,7 @@ input.vm-title:focus { border-bottom-color: rgba(var(--accent-rgb), .6); box-sha
             <div id="extraAlarmBox" class="reminder-times" style="grid-template-columns:1fr;"></div>
             <p id="reminderStatus" class="reminder-status" aria-live="polite">Reminders arrive as notifications, even when SnapScan is closed, once you turn them on from the Home Screen app.</p>
           </div>
-          <div class="plan-action-row"><p id="planStatus" class="plan-status" aria-live="polite" data-i18n="plan_status_none">No plan selected</p><button type="button" id="cancelPlanBtn" class="plan-cancel" onclick="openBillingPortal()" data-i18n="plan_cancel" style="display:none;">Manage / cancel plan</button></div>
         </section>
-
-        <div style="margin-top:20px; border-top:1px solid var(--control-border); padding-top:16px;">
-          <button type="button" class="primary full" onclick="openProfileModal()"><i class="ti ti-user-edit"></i> <span data-i18n="btn_edit_profile">Edit Health Profile & Allergies</span></button>
-        </div>
         </div>
       </div>
     </div>
