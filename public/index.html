@@ -804,6 +804,13 @@
 .chat-bubble h2.chat-h2,
 .chat-bubble h3.chat-h3 { font-weight: 900; line-height: 1.25; letter-spacing: -0.01em; }
 .chat-bubble h3.chat-h3 { padding-left: 9px; border-left: 3px solid var(--accent); }
+/* Deluxe tool output (meal plan, grocery list, leftovers, restaurant) uses the same markdown as the coach */
+#deluxeOutput strong.green-bold { color: var(--accent-text); font-weight: 800; }
+#deluxeOutput em { font-style: italic; }
+#deluxeOutput h1.chat-h1 { font-size: 1.5rem; font-weight: 900; line-height: 1.25; margin: 12px 0 6px; }
+#deluxeOutput h2.chat-h2 { font-size: 1.25rem; font-weight: 900; line-height: 1.25; margin: 12px 0 6px; }
+#deluxeOutput h3.chat-h3 { font-size: 1.1rem; font-weight: 900; line-height: 1.25; margin: 10px 0 4px; color: var(--text); }
+#deluxeOutput .chat-ul { margin: 6px 0 6px 18px; padding: 0; list-style-type: disc; }
 .chat-input-row #chatInput { min-width: 0; width: 0; flex: 1 1 0; }
 .chat-input-row .send-icon-btn { width: 44px; height: 44px; padding: 0 !important; border-radius: 50% !important; flex: 0 0 44px; }
 .chat-photo-error { margin: 6px 2px; color: var(--danger-text); font-size: 11px; }
@@ -3069,7 +3076,7 @@ async function runDeluxeTool(kind) {
     const res = await fetch('/api/deluxe', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ kind, context: deluxeContext(), text }) });
     const data = await res.json().catch(() => ({}));
     if (!res.ok) throw new Error(data.error || 'The request failed.');
-    if (out) out.textContent = data.reply;
+    if (out) out.innerHTML = formatMarkdownToHTML(data.reply || '');
   } catch (error) {
     if (out) out.textContent = error.message || 'The request failed.';
   }
@@ -4980,6 +4987,47 @@ function chatActionButton(label, handler) {
   b.addEventListener('click', handler);
   return b;
 }
+// Chat photos are kept in IndexedDB (not localStorage), so they don't use up the storage limit.
+const CHAT_PHOTO_DB = 'snapscan_chat_photos';
+const CHAT_PHOTO_STORE = 'photos';
+let chatPhotoDbPromise = null;
+function openChatPhotoDb() {
+  if (!chatPhotoDbPromise) {
+    chatPhotoDbPromise = new Promise((resolve, reject) => {
+      if (!window.indexedDB) { reject(new Error('IndexedDB unavailable')); return; }
+      const request = indexedDB.open(CHAT_PHOTO_DB, 1);
+      request.onupgradeneeded = () => request.result.createObjectStore(CHAT_PHOTO_STORE);
+      request.onsuccess = () => resolve(request.result);
+      request.onerror = () => reject(request.error);
+    });
+    chatPhotoDbPromise.catch(() => { chatPhotoDbPromise = null; });
+  }
+  return chatPhotoDbPromise;
+}
+function chatPhotoRequest(mode, action) {
+  return openChatPhotoDb().then(db => new Promise((resolve, reject) => {
+    const tx = db.transaction(CHAT_PHOTO_STORE, mode);
+    const request = action(tx.objectStore(CHAT_PHOTO_STORE));
+    tx.oncomplete = () => resolve(request.result);
+    tx.onerror = () => reject(tx.error);
+    tx.onabort = () => reject(tx.error);
+  }));
+}
+function saveChatPhotoToDb(key, dataUrl) { return chatPhotoRequest('readwrite', store => store.put(dataUrl, key)); }
+function loadChatPhotoFromDb(key) { return chatPhotoRequest('readonly', store => store.get(key)); }
+async function loadStoredChatPhoto(bubble, key) {
+  const img = bubble.querySelector('img');
+  if (!img) return;
+  try {
+    const dataUrl = await loadChatPhotoFromDb(key);
+    if (dataUrl) img.src = dataUrl;
+    else img.alt = 'Photo no longer available';
+  } catch (error) {
+    console.warn('Could not load chat photo:', error);
+    img.alt = 'Photo no longer available';
+  }
+}
+
 function buildChatBubble(message, index) {
   const bubble = document.createElement('div');
   bubble.className = 'chat-bubble ' + (message.role === 'assistant' ? 'assistant' : 'user');
@@ -4987,6 +5035,11 @@ function buildChatBubble(message, index) {
   if (message.voiceMemo) {
     bubble.classList.add('chat-voice');
     bubble.innerHTML = renderVoiceMemoHTML(message.voiceMemo, { scope: 'chat', index: index });
+  } else if (message.role === 'user' && message.photo) {
+    const hasStoredPhoto = typeof message.photo === 'string';
+    const caption = message.content && message.content !== 'Meal photo shared.' ? escapeHtml(message.content) : '';
+    bubble.innerHTML = (hasStoredPhoto ? '<img class="chat-img-preview" alt="Your meal photo"><br>' : '') + caption;
+    if (hasStoredPhoto) loadStoredChatPhoto(bubble, message.photo);
   } else {
     bubble.innerHTML = message.role === 'assistant' ? formatMarkdownToHTML(message.content) : escapeHtml(message.content);
   }
@@ -5238,10 +5291,21 @@ Current app stats:
 ${buildNutritionStatsContext()}
 Provide concise, actionable advice using bullet points and clean formatting. Organize advice into short sections with clear Markdown subheadings (### Heading) and make each subheading bold.`;
 
-  const historyEntry = { role: 'user', content: text || 'Meal photo shared.', ts: new Date().toISOString() };
-  if (currentPhoto) historyEntry.photo = true;
+  const historyEntry = { role: 'user', content: text, ts: new Date().toISOString() };
+  if (currentPhoto) {
+    const photoKey = 'chat-photo-' + Date.now();
+    try {
+      await saveChatPhotoToDb(photoKey, currentPhoto);
+      historyEntry.photo = photoKey;
+    } catch (error) {
+      console.error('Could not save chat photo:', error);
+      historyEntry.photo = true;
+    }
+  }
   if (window.pendingEditVersions) { historyEntry.versions = window.pendingEditVersions; window.pendingEditVersions = null; }
-  const previousHistory = thread.messages.slice(-8).filter(m => !(m.role === 'assistant' && /built-in coach/.test(String(m.content || ''))));
+  const previousHistory = thread.messages.slice(-8)
+    .filter(m => !(m.role === 'assistant' && /built-in coach/.test(String(m.content || ''))))
+    .map(m => (m.content ? m : { ...m, content: 'Photo shared.' }));
   if (!thread.title) thread.title = (text || 'Meal photo').slice(0, 32);
   thread.messages.push(historyEntry);
   userBubble.replaceWith(buildChatBubble(historyEntry, thread.messages.length - 1));
