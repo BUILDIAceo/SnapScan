@@ -3322,7 +3322,7 @@ async function syncSubscriptionFromServer(retried = false) {
     // Offline or server down: keep whatever was saved locally.
   }
 }
-document.addEventListener("DOMContentLoaded", async () => { await loadPaymentConfig(); await syncSubscriptionFromServer(); updateMotionLocks(); renderExtraAlarms(); renderDeluxePanel(); initChatUsage(); updateNewYearVisibility(); setupTabDrag(); });
+document.addEventListener("DOMContentLoaded", async () => { updateNewYearVisibility(); await loadPaymentConfig(); await syncSubscriptionFromServer(); updateMotionLocks(); renderExtraAlarms(); renderDeluxePanel(); initChatUsage(); updateNewYearVisibility(); setupTabDrag(); });
 
 // Daily AI Coach token budget: one token per letter the user types.
 const CHAT_TOKEN_LIMIT_FALLBACK = 1000;
