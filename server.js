@@ -486,11 +486,11 @@ app.post('/api/coach', async (req, res) => {
     const question = String(req.body.typedText || '').slice(0, 300);
     const snippets = NUTRITION_WORDS.test(question) ? await nutritionSnippets(question.slice(0, 160)) : [];
     const webText = snippets.length ? '\nWeb results for nutrition values (say they came from the web, that values vary, and do not invent figures beyond them):\n' + snippets.map((x, i) => `[${i + 1}] ${x.title} ${x.url}: ${x.text}`).join('\n') : '';
-    const prompt = `You are Visio's supportive nutrition coach. Use the saved food log and nutrition values supplied below. Nutrition estimates are approximate. Avoid restrictive dieting, weight-loss pressure, medical diagnosis, or inventing missing values. Be age-appropriate, balanced, and practical. ${enhanced ? 'Give a thoughtful, personalized response.' : 'Give a concise, simpler response while remaining helpful.'}\nSaved nutrition log: ${JSON.stringify(safeLog)}${webText}\nUser: ${text}`;
+    const prompt = `You are Visio's supportive nutrition coach. If the user asks for an interactive example, a chart, a calculator, a demo or a visual, reply with ONE complete, self-contained HTML page inside a single \`\`\`html code block (inline CSS and JavaScript only, no external links, images or fonts), and add one short sentence before it. Use the saved food log and nutrition values supplied below. Nutrition estimates are approximate. Avoid restrictive dieting, weight-loss pressure, medical diagnosis, or inventing missing values. Be age-appropriate, balanced, and practical. ${enhanced ? 'Give a thoughtful, personalized response.' : 'Give a concise, simpler response while remaining helpful.'}\nSaved nutrition log: ${JSON.stringify(safeLog)}${webText}\nUser: ${text}`;
 
     const parts = [{ text: prompt + (hasImage ? '\nA meal photo is attached. Describe only the foods clearly visible, and say that hidden ingredients cannot be verified from a photo.' : '') }];
     if (hasImage) parts.push({ image: { mimeType: String(image.mimeType || 'image/jpeg'), data: image.data } });
-    const reply = await generateAI({ parts, maxTokens: enhanced ? 1200 : 700 });
+    const reply = await generateAI({ parts, maxTokens: /(interactive|example|demo|chart|calculator|visual|html|show me)/i.test(question) ? 3000 : (enhanced ? 1200 : 700) });
 
     current.coach++; current.tokens = (current.tokens || 0) + cost; db[id] = current;
     await fs.writeFile(DB, JSON.stringify(db, null, 2));

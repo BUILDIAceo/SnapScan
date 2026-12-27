@@ -870,6 +870,9 @@
   .chat-versions-title { font-weight: 700; margin-bottom: 6px; }
   .chat-version { margin-bottom: 10px; }
   .chat-version-reply { margin-top: 4px; opacity: 0.9; }
+  .coach-example { margin: 8px 0; }
+  .coach-example-frame { width: 100%; height: 380px; border: 1px solid rgba(var(--accent-rgb), 0.35); border-radius: 14px; background: #fff; }
+  .coach-example-code { margin: 8px 0 0; max-height: 240px; overflow: auto; font-size: 11.5px; background: rgba(0, 0, 0, 0.35); color: #e6f2ea; border-radius: 10px; padding: 10px; white-space: pre; }
   .chat-usage-meter[hidden] { display: none !important; }
   .chat-usage-meter.bw-1 #chatBatteryFill { background: linear-gradient(90deg, rgb(20, 70, 45), rgb(47, 125, 79)); background: linear-gradient(90deg, color-mix(in srgb, var(--accent) 45%, #000), var(--accent)); box-shadow: none; }
   /* Voice memos: Apple Voice Memos style row */
@@ -5184,6 +5187,46 @@ function renderChatHistory() {
   renderChatThreadOptions();
 }
 
+// Coach replies can include interactive examples as ```html blocks. Each one runs in a sandboxed frame (scripts only, no access to the app's data).
+function renderCoachContent(bubble, content) {
+  const parts = String(content || '').split(/```html\s*\n([\s\S]*?)```/g);
+  parts.forEach((part, i) => {
+    if (i % 2 === 0) {
+      if (!part.trim()) return;
+      const text = document.createElement('div');
+      text.innerHTML = formatMarkdownToHTML(part);
+      bubble.append(text);
+    } else {
+      bubble.append(buildInteractiveExample(part));
+    }
+  });
+}
+function buildInteractiveExample(code) {
+  const wrap = document.createElement('div');
+  wrap.className = 'coach-example';
+  const frame = document.createElement('iframe');
+  frame.className = 'coach-example-frame';
+  frame.setAttribute('sandbox', 'allow-scripts');
+  frame.setAttribute('referrerpolicy', 'no-referrer');
+  frame.title = 'Interactive example';
+  frame.srcdoc = code;
+  const pre = document.createElement('pre');
+  pre.className = 'coach-example-code';
+  pre.hidden = true;
+  const codeEl = document.createElement('code');
+  codeEl.textContent = code;
+  pre.append(codeEl);
+  const toggle = document.createElement('button');
+  toggle.type = 'button';
+  toggle.className = 'chat-act';
+  toggle.textContent = 'Show code';
+  toggle.addEventListener('click', () => {
+    pre.hidden = !pre.hidden;
+    toggle.textContent = pre.hidden ? 'Show code' : 'Hide code';
+  });
+  wrap.append(frame, toggle, pre);
+  return wrap;
+}
 // ---- Coach messages: time, edit (keeps earlier versions and the coach's replies), delete ----
 window.openChatVersions = window.openChatVersions || new Set();
 function chatTimeLabel(ts) {
@@ -5253,7 +5296,7 @@ function buildChatBubble(message, index) {
     bubble.innerHTML = (hasStoredPhoto ? '<img class="chat-img-preview" alt="Your meal photo"><br>' : '') + caption;
     if (hasStoredPhoto) loadStoredChatPhoto(bubble, message.photo);
   } else {
-    bubble.innerHTML = message.role === 'assistant' ? formatMarkdownToHTML(message.content) : escapeHtml(message.content);
+    if (message.role === 'assistant') renderCoachContent(bubble, message.content); else bubble.innerHTML = escapeHtml(message.content);
   }
   const versions = Array.isArray(message.versions) ? message.versions : [];
   const open = window.openChatVersions.has(index);
