@@ -3476,7 +3476,8 @@ async function syncSubscriptionFromServer(retried = false) {
       return syncSubscriptionFromServer(true);
     }
     if (data.sessionToken) { try { localStorage.setItem('snapscan_session', data.sessionToken); } catch (e) {} }
-    const serverPlan = ['starter', 'plus', 'deluxe'].includes(data.plan) ? data.plan : '';
+    // A New Year Pass holder is on Deluxe, so Deluxe is the selected plan even if the server sends no plan.
+    const serverPlan = data.newYearPass === true ? 'deluxe' : (['starter', 'plus', 'deluxe'].includes(data.plan) ? data.plan : '');
     window.appState.newYearPass = data.newYearPass === true;
     updateNewYearManage();
     if (serverPlan) stopPlanWatch();
