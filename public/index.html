@@ -840,6 +840,15 @@
 .settings-nav { display: flex; flex-wrap: wrap; gap: 8px; margin: 14px 0 18px; }
 .settings-tab { display: inline-flex; align-items: center; gap: 6px; width: auto; padding: 9px 14px; border-radius: var(--pill); font-size: 13px; font-weight: 700; background: var(--control-fill); color: var(--text); border: 1px solid var(--control-border); }
 .settings-tab.active { background: var(--accent); color: var(--on-accent); border-color: transparent; }
+/* Reminders bell: rings and its waves pulse when the tab is open, and on hover or tap */
+.bell-svg { transform-origin: 50% 12%; }
+.settings-tab.active .bell-svg, .settings-tab[data-settings-tab="reminders"]:hover .bell-svg, .settings-tab[data-settings-tab="reminders"]:active .bell-svg { animation: bellRing 1.2s ease-in-out; }
+.settings-tab.active .bell-wave, .settings-tab[data-settings-tab="reminders"]:hover .bell-wave, .settings-tab[data-settings-tab="reminders"]:active .bell-wave { animation: bellWave 1.6s ease-out infinite; }
+.settings-tab.active .bell-dot, .settings-tab[data-settings-tab="reminders"]:hover .bell-dot { animation: bellDot 1.6s ease-in-out infinite; transform-origin: 18.5px 4.5px; }
+@keyframes bellRing { 0%, 100% { transform: rotate(0); } 15% { transform: rotate(16deg); } 30% { transform: rotate(-14deg); } 45% { transform: rotate(10deg); } 60% { transform: rotate(-6deg); } 75% { transform: rotate(3deg); } }
+@keyframes bellWave { 0% { opacity: 0; } 35% { opacity: 1; } 100% { opacity: 0; } }
+@keyframes bellDot { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.35); } }
+@media (prefers-reduced-motion: reduce) { .bell-svg, .bell-wave, .bell-dot { animation: none !important; } }
 .chat-input-row #chatInput { min-width: 0; width: 0; flex: 1 1 0; }
 .chat-input-row .send-icon-btn { width: 44px; height: 44px; padding: 0 !important; border-radius: 50% !important; flex: 0 0 44px; }
 .chat-photo-error { margin: 6px 2px; color: var(--danger-text); font-size: 11px; }
@@ -1582,9 +1591,9 @@ input.vm-title:focus { border-bottom-color: rgba(var(--accent-rgb), .6); box-sha
 
         <nav class="settings-nav" aria-label="Settings sections">
           <button type="button" class="settings-tab active" data-settings-tab="appearance" aria-pressed="true" onclick="showSettingsGroup('appearance')"><i class="ti ti-palette" aria-hidden="true"></i> Appearance</button>
-          <button type="button" class="settings-tab" data-settings-tab="account" aria-pressed="false" onclick="showSettingsGroup('account')"><i class="ti ti-user-circle" aria-hidden="true"></i> Account &amp; billing</button>
-          <button type="button" class="settings-tab" data-settings-tab="reminders" aria-pressed="false" onclick="showSettingsGroup('reminders')"><i class="ti ti-bell-ringing" aria-hidden="true"></i> Reminders</button>
-          <button type="button" class="settings-tab" data-settings-tab="data" aria-pressed="false" onclick="showSettingsGroup('data')"><i class="ti ti-database" aria-hidden="true"></i> Data</button>
+          <button type="button" class="settings-tab" data-settings-tab="account" aria-pressed="false" onclick="showSettingsGroup('account')"><svg class="tab-svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="10" r="3"/><path d="M6.2 18.5c1.3-2 3.4-3 5.8-3s4.5 1 5.8 3"/></svg> Account &amp; billing</button>
+          <button type="button" class="settings-tab" data-settings-tab="reminders" aria-pressed="false" onclick="showSettingsGroup('reminders')"><svg class="tab-svg bell-svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path class="bell-body" d="M6 9.5a6 6 0 0 1 12 0c0 4.5 1.8 6.2 2.4 7H3.6c.6-.8 2.4-2.5 2.4-7z"/><path class="bell-clapper" d="M10 19.5a2.2 2.2 0 0 0 4 0"/><path class="bell-wave" d="M2.5 6.5a9 9 0 0 1 2-3"/><path class="bell-wave" d="M21.5 6.5a9 9 0 0 0-2-3"/><circle class="bell-dot" cx="18.5" cy="4.5" r="2.2" fill="currentColor" stroke="none"/></svg> Reminders</button>
+          <button type="button" class="settings-tab" data-settings-tab="data" aria-pressed="false" onclick="showSettingsGroup('data')"><svg class="tab-svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><ellipse cx="12" cy="6" rx="8" ry="3"/><path d="M4 6v6a8 3 0 0 0 16 0V6"/><path d="M4 12v6a8 3 0 0 0 16 0v-6"/></svg> Data</button>
         </nav>
 
         <div class="settings-group" data-settings-group="appearance">
@@ -4351,6 +4360,10 @@ async function analyzeMealPhoto() {
     return;
   }
 
+  // Read any QR code or barcode in the photo first. A product code goes straight to the product lookup.
+  const photoCode = await readCodeFromImage(photoData).catch(() => '');
+  if (photoCode) { showProductPanel(photoCode); return; }
+
   isAnalyzingMeal = true;
   const scanButton = document.getElementById('scanBtn');
   scanButton.disabled = true;
@@ -4718,6 +4731,33 @@ function codeFromScan(raw) {
 }
 // Called while the Scan camera is live: reads any barcode or QR code in view.
 // The barcode library loads only when the camera needs it, so a slow CDN can never stop the page from rendering.
+// Reads a QR code or barcode from a photo (native detector first, then ZXing). Returns the code or ''.
+async function readCodeFromImage(dataUrl) {
+  const img = new Image();
+  img.src = dataUrl;
+  await img.decode();
+  if ('BarcodeDetector' in window) {
+    try {
+      const detector = new BarcodeDetector({ formats: ['qr_code', 'ean_13', 'ean_8', 'upc_a', 'upc_e', 'code_128', 'data_matrix'] });
+      const hit = (await detector.detect(img)).map(f => codeFromScan(f.rawValue)).find(Boolean);
+      if (hit) return hit;
+    } catch (e) { /* fall through to ZXing */ }
+  }
+  await loadZXing();
+  const canvas = document.createElement('canvas');
+  const scale = Math.min(1, 1400 / Math.max(img.naturalWidth, img.naturalHeight, 1));
+  canvas.width = Math.max(1, Math.round(img.naturalWidth * scale));
+  canvas.height = Math.max(1, Math.round(img.naturalHeight * scale));
+  canvas.getContext('2d', { willReadFrequently: true }).drawImage(img, 0, 0, canvas.width, canvas.height);
+  const reader = new ZXing.MultiFormatReader();
+  const hints = new Map();
+  hints.set(ZXing.DecodeHintType.POSSIBLE_FORMATS, ['EAN_13', 'EAN_8', 'UPC_A', 'UPC_E', 'CODE_128', 'QR_CODE', 'DATA_MATRIX'].map(f => ZXing.BarcodeFormat[f]));
+  reader.setHints(hints);
+  try {
+    const result = reader.decode(new ZXing.BinaryBitmap(new ZXing.HybridBinarizer(new ZXing.HTMLCanvasElementLuminanceSource(canvas))));
+    return codeFromScan(result.getText());
+  } catch (e) { return ''; }
+}
 function loadZXing() {
   if (window.ZXing) return Promise.resolve();
   if (!window.zxingLoading) window.zxingLoading = new Promise((resolve, reject) => {
