@@ -1582,9 +1582,9 @@ input.vm-title:focus { border-bottom-color: rgba(var(--accent-rgb), .6); box-sha
 
         <nav class="settings-nav" aria-label="Settings sections">
           <button type="button" class="settings-tab active" data-settings-tab="appearance" aria-pressed="true" onclick="showSettingsGroup('appearance')"><i class="ti ti-palette" aria-hidden="true"></i> Appearance</button>
-          <button type="button" class="settings-tab" data-settings-tab="account" aria-pressed="false" onclick="showSettingsGroup('account')"><i class="ti ti-user-circle" aria-hidden="true"></i> Account &amp; billing</button>
-          <button type="button" class="settings-tab" data-settings-tab="reminders" aria-pressed="false" onclick="showSettingsGroup('reminders')"><i class="ti ti-bell-ringing" aria-hidden="true"></i> Reminders</button>
-          <button type="button" class="settings-tab" data-settings-tab="data" aria-pressed="false" onclick="showSettingsGroup('data')"><i class="ti ti-database" aria-hidden="true"></i> Data</button>
+          <button type="button" class="settings-tab" data-settings-tab="account" aria-pressed="false" onclick="showSettingsGroup('account')"><svg class="tab-svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="10" r="3"/><path d="M6.2 18.5c1.3-2 3.4-3 5.8-3s4.5 1 5.8 3"/></svg> Account &amp; billing</button>
+          <button type="button" class="settings-tab" data-settings-tab="reminders" aria-pressed="false" onclick="showSettingsGroup('reminders')"><svg class="tab-svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 5a2 2 0 1 1 4 0 7 7 0 0 1 4 6v3a4 4 0 0 0 1.5 3h-15a4 4 0 0 0 1.5-3v-3a7 7 0 0 1 4-6"/><path d="M9 17v1a3 3 0 0 0 6 0v-1"/></svg> Reminders</button>
+          <button type="button" class="settings-tab" data-settings-tab="data" aria-pressed="false" onclick="showSettingsGroup('data')"><svg class="tab-svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><ellipse cx="12" cy="6" rx="8" ry="3"/><path d="M4 6v6a8 3 0 0 0 16 0V6"/><path d="M4 12v6a8 3 0 0 0 16 0v-6"/></svg> Data</button>
         </nav>
 
         <div class="settings-group" data-settings-group="appearance">
@@ -4351,6 +4351,10 @@ async function analyzeMealPhoto() {
     return;
   }
 
+  // Read any QR code or barcode in the photo first. A product code goes straight to the product lookup.
+  const photoCode = await readCodeFromImage(photoData).catch(() => '');
+  if (photoCode) { showProductPanel(photoCode); return; }
+
   isAnalyzingMeal = true;
   const scanButton = document.getElementById('scanBtn');
   scanButton.disabled = true;
@@ -4718,6 +4722,33 @@ function codeFromScan(raw) {
 }
 // Called while the Scan camera is live: reads any barcode or QR code in view.
 // The barcode library loads only when the camera needs it, so a slow CDN can never stop the page from rendering.
+// Reads a QR code or barcode from a photo (native detector first, then ZXing). Returns the code or ''.
+async function readCodeFromImage(dataUrl) {
+  const img = new Image();
+  img.src = dataUrl;
+  await img.decode();
+  if ('BarcodeDetector' in window) {
+    try {
+      const detector = new BarcodeDetector({ formats: ['qr_code', 'ean_13', 'ean_8', 'upc_a', 'upc_e', 'code_128', 'data_matrix'] });
+      const hit = (await detector.detect(img)).map(f => codeFromScan(f.rawValue)).find(Boolean);
+      if (hit) return hit;
+    } catch (e) { /* fall through to ZXing */ }
+  }
+  await loadZXing();
+  const canvas = document.createElement('canvas');
+  const scale = Math.min(1, 1400 / Math.max(img.naturalWidth, img.naturalHeight, 1));
+  canvas.width = Math.max(1, Math.round(img.naturalWidth * scale));
+  canvas.height = Math.max(1, Math.round(img.naturalHeight * scale));
+  canvas.getContext('2d', { willReadFrequently: true }).drawImage(img, 0, 0, canvas.width, canvas.height);
+  const reader = new ZXing.MultiFormatReader();
+  const hints = new Map();
+  hints.set(ZXing.DecodeHintType.POSSIBLE_FORMATS, ['EAN_13', 'EAN_8', 'UPC_A', 'UPC_E', 'CODE_128', 'QR_CODE', 'DATA_MATRIX'].map(f => ZXing.BarcodeFormat[f]));
+  reader.setHints(hints);
+  try {
+    const result = reader.decode(new ZXing.BinaryBitmap(new ZXing.HybridBinarizer(new ZXing.HTMLCanvasElementLuminanceSource(canvas))));
+    return codeFromScan(result.getText());
+  } catch (e) { return ''; }
+}
 function loadZXing() {
   if (window.ZXing) return Promise.resolve();
   if (!window.zxingLoading) window.zxingLoading = new Promise((resolve, reject) => {

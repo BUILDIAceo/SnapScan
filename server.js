@@ -442,7 +442,7 @@ async function offSnippets(query) {
       return {
         title: [p.product_name, p.brands].filter(Boolean).join(' - '),
         url: 'https://world.openfoodfacts.org/product/' + p.code,
-        text: `per 100 g: ${v('energy-kcal_100g')} kcal, protein ${v('proteins_100g')} g, carbs ${v('carbohydrates_100g')} g, sugar ${v('sugars_100g')} g, fat ${v('fat_100g')} g, fibre ${v('fiber_100g')} g, sodium ${v('sodium_100g')} g`
+        text: `per 100 g: ${v('energy-kcal_100g')} kcal, protein ${v('proteins_100g')} g, carbs ${v('carbohydrates_100g')} g, sugar ${v('sugars_100g')} g, fat ${v('fat_100g')} g, fibre ${v('fiber_100g')} g, sodium ${v('sodium_100g')} g.` + (p.ingredients_text ? ` Ingredients: ${String(p.ingredients_text).slice(0, 500)}` : '')
       };
     });
   } catch (e) { return []; }
